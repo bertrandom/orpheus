@@ -141,10 +141,17 @@ version published "no art" while a cover not in the cache was made. The log
 has `pic: decode` with `slow 616-620 ms` for each song reached the first
 time; the two skips above went to songs with their covers in the cache.
 Now the last cover stays for that time too, and is not loaded again
-meanwhile. Not on a player yet.
+meanwhile. Gate as above (only `speex/uwb_vbr_q7.spx` fails).
 
-**Open:** a skip to an album with another cover; keys pressed during a load;
-Standard, by eye.
+With that on the player (healthy start), Big art, `screen=1` before and
+after the skips counted: four skips to songs whose cover was then made
+(`pic: decode` counted before and after each; 577-640 ms) and changed the
+album, about 10 `dev shot`s each: no placeholder, the old cover with the new
+names until the new cover. Also none in 13 skips within an album and 4 with
+covers in the cache, two of them to another album. 0 underruns.
+
+**Open:** Standard, by eye; a cover that takes much longer to make (the
+last one stands under the new names for that time).
 
 ### 2026-12-24 — UI-ART: Big art's cover came late while playing, with underruns (contributor)
 
