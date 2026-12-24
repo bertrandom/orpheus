@@ -137,8 +137,12 @@ file and numbers fail on `162afc97`). The parts of `test all` after it, run
 alone: fuzz smoke, settings matrix pass. All other steps pass; slot
 1,613,824 B. Not run: `dev hil smoke`, cargo-fuzz.
 
-**Open:** the art fix is not on a player yet; then a gapless album in Big
-art (underruns), a file not in the library. Not done: Up next, bookmarks and Resume show file names; the album is empty.
+With that fix on the same player (healthy start): three gapless MP3 joins
+in Big art, 0 underruns, `lib_us` 10.8–11.5 ms, no `serve: picture` line in
+the log.
+
+**Open:** a file not in the library; other formats' gapless joins (FLAC).
+Not done: Up next, bookmarks and Resume show file names; the album is empty.
 
 ### 2026-11-29 — AU-13b: FM recordings clipped; the FM front end follows the tuner's volume (worker, player)
 
