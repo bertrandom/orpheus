@@ -154,12 +154,15 @@ struct Cover {
 }
 
 impl Cover {
-    /// `art` must be (re)loaded; `overlay`: the band is shown.
+    /// `art` must be (re)loaded; `overlay`: the band is shown. A stale band
+    /// over the right art waits until it goes: after a skip the last
+    /// track's art stays published while the next one's is made, and a load
+    /// of it would only hold the frame buffer.
     fn wants(&self, art: u32, overlay: bool) -> bool {
         art != 0
             && art != self.failed
             && art != self.asked
-            && (self.held != art || self.over == Over::Stale || (self.over == Over::Band && !overlay))
+            && (self.held != art || (self.over != Over::Clean && !overlay))
     }
 
     /// `show_picture` answered `st` for `art`.
@@ -1556,11 +1559,14 @@ mod tests {
         c.answer(2, PicState::Pending);
         assert_eq!(c.held, 2);
         assert!(c.finish(shown) && !c.wants(2, false));
-        // An album's next track with the same art, its band stale: loaded
-        // once more to have the band over the clean cover.
+        // The next track while its cover is made (2026-12-24, on the player:
+        // the placeholder for that time): the last art is still published.
+        // Its cover stays, and is not loaded again under the new names.
         c.band(true, true);
-        c.band(true, true);
-        assert!(c.wants(2, true));
+        assert_eq!(c.band(true, true), Band::Flat);
+        assert!(c.held == 2 && !c.wants(2, true));
+        // An album's next track with the same art: once the band goes.
+        assert!(c.wants(2, false));
         // Art that cannot be shown: the placeholder, not asked for forever.
         c.answer(3, PicState::Pending);
         assert!(!c.finish(PicState::Nothing));
