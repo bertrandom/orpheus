@@ -91,13 +91,17 @@ impl Snap {
     /// frame buffer is still valid (it is not asked for again: a card read
     /// of up to 80 ms while playing). New names need everything drawn again
     /// under Big art's overlay (it dims the art) and in `large` text (they
-    /// are the whole view).
+    /// are the whole view). Big art without its overlay shows the art and
+    /// nothing else: another track with the same `art` (an album's next)
+    /// changes nothing on the screen.
     fn minor(&self, was: &Snap, large: bool) -> bool {
         let names_apart = match self.view {
             V_STANDARD => !large,
             V_BIG_ART => !self.overlay && !was.overlay,
             _ => return false,
         };
+        // (Track 0: none, the idle screen.)
+        let art_only = self.view == V_BIG_ART && names_apart && self.track != 0 && was.track != 0;
         Snap {
             second: self.second,
             bar: self.bar,
@@ -105,6 +109,8 @@ impl Snap {
             overlay: self.overlay,
             scroll: self.scroll,
             names: if names_apart { self.names } else { was.names },
+            track: if art_only { self.track } else { was.track },
+            qpos: if art_only { self.qpos } else { was.qpos },
             ..*was
         } == *self
     }
@@ -796,7 +802,10 @@ impl<S: Services + ?Sized> Screen<S> for NowPlayingScreen {
             }
             Event::Data(d) if d.tag == data::QUEUE || d.tag == data::LYRICS => {
                 self.list.invalidate();
-                self.drawn = None;
+                // Neither is on these views: their art stays.
+                if !matches!(self.view, V_STANDARD | V_BIG_ART) {
+                    self.drawn = None;
+                }
                 return Nav::Stay;
             }
             Event::Ui(UiEvent::Menu { id, value }) => return self.menu_pick(cx, id, value),
@@ -1335,9 +1344,21 @@ mod tests {
         for view in [V_STANDARD, V_BIG_ART] {
             let w = was(view, false);
             assert!(Snap { names, second: 2, ..w }.minor(&w, false), "view {view}: the art stays");
-            assert!(!Snap { names, track: 2, ..w }.minor(&w, false), "view {view}: another file");
             assert!(!Snap { names, art: 8, ..w }.minor(&w, false), "view {view}: other art");
         }
+        // An album's next track (2026-12-24, on the player: three loads of
+        // the same cover at each song change, with the placeholder between
+        // them): Standard shows its names and place, Big art only the art.
+        let next = |w: Snap| Snap { names, track: 2, qpos: 1, second: 0, ..w };
+        let w = was(V_STANDARD, false);
+        assert!(!next(w).minor(&w, false));
+        let w = was(V_BIG_ART, false);
+        assert!(next(w).minor(&w, false));
+        assert!(!Snap { art: 8, ..next(w) }.minor(&w, false));
+        assert!(!Snap { overlay: true, ..next(w) }.minor(&w, false));
+        // From and to the idle screen.
+        assert!(!Snap { track: 0, ..w }.minor(&w, false));
+        assert!(!w.minor(&Snap { track: 0, ..w }, false));
         // Drawn over the art, or the whole view: all again.
         let w = was(V_BIG_ART, true);
         assert!(!Snap { names, ..w }.minor(&w, false));

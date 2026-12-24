@@ -184,9 +184,17 @@ back after 3 s and asks again, starting the wait anew. When it does run it
 overruns: underruns 0 to 4 in that half minute, the two logged ones
 `ub=serve:picture:81ms`. Not fixed.
 
-**Open:** the art fix at a gapless join with a cover shown; the late covers
-and their underruns (above); a file not in the library; other formats' gapless joins (FLAC).
-Not done: Up next, bookmarks and Resume show file names; the album is empty.
+With the covers loaded in pieces (UI-ART, the next image), counted at one
+gapless join without keys: **three** loads of the same cover ("art: shown"
+33 to 36; 0 underruns), the placeholder between them. The track, the queue
+place and the Up next window each drew Big art from the start (the first
+two as before this package). Big art without its overlay now stays while
+`PlayerState::art` does, and `data::QUEUE`/`LYRICS` redraw only the views
+that show them (`regress_now_playing_names_keep_the_art`).
+
+**Open:** that last fix on a player (one gapless join: no load); a file not
+in the library; other formats' gapless joins (FLAC). Not done: Up next,
+bookmarks and Resume show file names; the album is empty.
 
 ### 2026-12-23 — BT-2: music silent on real sinks: 0x05 subs swapped (contributor, own player)
 
