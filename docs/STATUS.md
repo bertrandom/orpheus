@@ -108,7 +108,13 @@ them when every app it shows has one, else the grid as before.
 Tests: `covers_go_round`, `home_pictures_fill_the_content_and_go_round`,
 goldens `books_home_default*`.
 
-**Open:** not on a player yet.
+**On the player** (`1e5bd324`, slot B): healthy start, song and place kept.
+The three pictures equal the goldens' pixels; Down, Next, Up and Prev go
+round. Gate: only `speex/uwb_vbr_q7.spx` fails, as on `main`. `.bss`
+unchanged (123,776 B), rodata pages 32 -> 42, slot 1,449,984 B.
+
+**Open:** paging through Home while music plays (underruns) not measured;
+`dev hil smoke` not run.
 
 ### 2026-12-24 — `my-player`: no Books, no screen reader (contributor, own player)
 
