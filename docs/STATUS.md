@@ -97,22 +97,20 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
-### 2026-12-23: Bluetooth silent on real sinks: 0x05 subs swapped (no package; second player)
+### 2026-12-23 — BT-2: music silent on real sinks: 0x05 subs swapped (contributor, own player)
 
-Same player as the entry below; its owner's report: AirPods Pro 2 and a
-Bluetooth speaker connect, but music is silent, with a blip on play/pause.
-Measured while silent: `state=streaming`, every command acknowledged, `keys=0`,
-PCM ring at about −14 dBFS RMS, DAC and PA registers as recorded for the
-reference player except `PA_CTL` `0x225D73FF` (there `0x000573FF`; the same
-after a restart, with sound: not the cause), wired headphones fine. After a
-restart the speaker played, and `bt status` said `state=idle` with a connected
-address and no 0x05 sent. Live test with the owner listening: `bt cmd 05 14 00`
-cut the music, `bt cmd 05 15 00` brought it back.
+Report: AirPods Pro 2 and a Bluetooth speaker connect, but music is silent,
+with a blip on play/pause. Measured while silent: `state=streaming`, every
+command acknowledged, `keys=0`, PCM ring at about −14 dBFS RMS, wired
+headphones fine. After a restart the speaker played, and `bt status` said
+`state=idle` with a connected address and no 0x05 sent. Live test with the
+contributor listening to the speaker: `bt cmd 05 14 00` cut the music,
+`bt cmd 05 15 00` brought it back.
 
 * **Cause 1**: 0x05 `14 00` silences the module and `15 00` lets the sound
   through (U-BT-7); Orpheus sent `14` at every start. Now `15` at a start (or
   at a connection while playing), nothing at a pause: only music counts as
-  playing, so silencing would also mute radio, speech and key clicks.
+  playing, so silencing would also mute speech and key clicks.
 * **Cause 2**: the module reconnects by itself, also during the start-up
   exchange, whose end then set Idle over the live link (shown as not
   connected; and no 0x05 sent, which is why sound worked there, and most
@@ -120,17 +118,23 @@ cut the music, `bt cmd 05 15 00` brought it back.
 
 Tests: `regress_bt_playback_start_silenced_the_module`,
 `regress_bt_link_up_during_start_up_kept` (both fail without the fixes).
+
+**On the player**: installed with `dev update` (healthy start); the speaker
+reconnected by itself and `bt status` says `state=connected` (was `idle`);
+the contributor reports that music now plays on both AirPods Pro 2 and an
+Anker SoundCore 2 speaker.
 Card and USB throughput: code untouched, not measured.
-Checks (Linux container, aarch64; brand and site on macOS): fmt, clippy (host,
-fw), `test --workspace`, pagelink, fuzz smoke, settings matrix, brand, site,
-build (slot 1,613,824 B), size (resident 61,324 B), check-resident, stack
-(margin 4,256 B) pass. `orpheus-fs` FAT image tests need a UTF-8 locale (10
-fail under `C`, with or without this change). **Failed:** `test codecs`, 1 of
-226 files (a Speex one; not looked into, the change does not touch the codecs
-and it was not run without it). **Not run:** `dev hil smoke`, wasm, cargo-fuzz.
-**Open:** the fixed firmware is not on a player yet; then speaker and AirPods
-by ear (connect from the menu, pause and play, reconnect after a restart,
-radio or key clicks after a pause).
+
+Gate (`gate --no-dev`, Debian container, aarch64): **failed on one step**,
+`test all`: `test codecs` 225 of 226 files, `speex/uwb_vbr_q7.spx` at
+−61.9 dBFS, max 955 LSB from its reference. The same file fails with the same
+numbers on `162afc97` without this change. The parts of `test all` after it, run alone:
+fuzz smoke, settings matrix pass. All other steps pass: resident 61,324 B,
+slot 1,613,824 B, stack margin 4,256 B (budget 4,096). Not run: `dev hil
+smoke`, `xtask wasm`, cargo-fuzz.
+
+**Open:** user checks 14 and 17 as written (headset keys, volume, wired
+output while streaming); speech and key clicks after a pause, by ear.
 
 ### 2026-12-22: `xtask` on macOS; first install on a second, stock player (no package)
 
