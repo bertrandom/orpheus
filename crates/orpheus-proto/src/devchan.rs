@@ -227,8 +227,6 @@ pub const WEBUSB_VENDOR_CODE: u8 = 0x57;
 /// Microsoft OS 2.0 descriptor set (`bRequest` = this, `wIndex` = 7): makes
 /// Windows bind WinUSB to the developer interface without a driver.
 pub const MSOS_VENDOR_CODE: u8 = 0x4D;
-/// The WebUSB landing page (09 §5): the site's Install page.
-pub const LANDING_URL: &str = "https://timschmidt.github.io/orpheus/install.html";
 /// `DeviceInterfaceGUIDs` registry value the MS OS 2.0 descriptor sets.
 pub const DEVICE_INTERFACE_GUID: &str = "{6E9F3E35-2C1B-4F5A-9F0B-4F5250484555}";
 

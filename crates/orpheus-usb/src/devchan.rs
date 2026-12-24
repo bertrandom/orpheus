@@ -11,7 +11,7 @@
 //! | PEEK 0x0A | IN | address (wIndex:wValue) | memory bytes (development builds) |
 //! | UPDATE 0x0D | OUT | operation / chunk (`orpheus_update::wire`) | `.ofw` header, image bytes |
 //! | UPDATE 0x0D | IN | — | update status (16 bytes) |
-//! | WebUSB `GET_URL` | IN | 1 / 2 | the landing page ([`crate::webusb`]) |
+//! | WebUSB `GET_URL` | IN | any / 2 | rejected: no landing page ([`crate::webusb`]) |
 
 use embassy_usb::Handler;
 use embassy_usb::control::{InResponse, OutResponse, Recipient, Request, RequestType};
@@ -161,11 +161,7 @@ impl<T: Target> Handler for DevChannel<T> {
         self.requests += 1;
         let want = usize::from(req.length).min(buf.len());
         if req.request == WEBUSB_VENDOR_CODE {
-            // WebUSB GET_URL: only the landing page exists.
-            if req.index == crate::webusb::GET_URL && req.value == crate::webusb::LANDING_INDEX {
-                let n = crate::webusb::url_descriptor(buf).min(want);
-                return Some(InResponse::Accepted(&buf[..n]));
-            }
+            // WebUSB GET_URL: there is no landing page.
             return Some(InResponse::Rejected);
         }
         Some(match req.request {
@@ -385,13 +381,8 @@ mod tests {
             _ => panic!("status"),
         }
         let mut buf = [0u8; 256];
-        match d.control_in(req(true, WEBUSB_VENDOR_CODE, 1, 2, 255), &mut buf) {
-            Some(InResponse::Accepted(b)) => assert_eq!(b[1], 3),
-            _ => panic!("url"),
-        }
-        let mut buf = [0u8; 256];
         assert!(matches!(
-            d.control_in(req(true, WEBUSB_VENDOR_CODE, 1, 1, 255), &mut buf),
+            d.control_in(req(true, WEBUSB_VENDOR_CODE, 1, 2, 255), &mut buf),
             Some(InResponse::Rejected)
         ));
     }

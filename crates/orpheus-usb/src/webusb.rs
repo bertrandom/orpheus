@@ -1,19 +1,18 @@
 //! WebUSB and Microsoft OS 2.0 descriptors for the developer-channel
 //! interface (WEB-3, 09 §5): a Chromium browser may open the player from
-//! the Install page without a driver, Windows binds WinUSB to the interface
-//! by itself, and Chrome offers the landing page when the player is
-//! plugged in.
+//! the Install page without a driver, and Windows binds WinUSB to the
+//! interface by itself. The player names no landing page: Chrome showed a
+//! notification with its address at every USB connection.
 //!
 //! * BOS: the WebUSB platform capability (vendor code
-//!   [`dc::WEBUSB_VENDOR_CODE`], landing page 1) and — written by
+//!   [`dc::WEBUSB_VENDOR_CODE`], no landing page) and — written by
 //!   embassy-usb from the descriptor set — the MS OS 2.0 platform
 //!   capability (vendor code [`dc::MSOS_VENDOR_CODE`]).
 //! * MS OS 2.0 descriptor set: compatible id `WINUSB` and the
 //!   `DeviceInterfaceGUIDs` registry value, at device level when the
 //!   developer interface is the only one, else in a function subset.
-//! * `GET_URL` (vendor IN, `bRequest` = vendor code, `wValue` = 1,
-//!   `wIndex` = 2): answered by [`crate::devchan::DevChannel`] with
-//!   [`url_descriptor`].
+//! * `GET_URL` (vendor IN, `bRequest` = vendor code, `wIndex` = 2):
+//!   rejected by [`crate::devchan::DevChannel`].
 //!
 //! The ROM's ADFU mode cannot carry any of this; the Install page explains
 //! the one-time WinUSB step for it on Windows.
@@ -23,13 +22,6 @@ use embassy_usb::descriptor::capability_type;
 use embassy_usb::driver::Driver;
 use embassy_usb::msos::{self, windows_version};
 use orpheus_proto::devchan as dc;
-
-/// `wIndex` of the WebUSB `GET_URL` request.
-pub const GET_URL: u16 = 2;
-/// WebUSB URL descriptor type.
-pub const URL_DESCRIPTOR: u8 = 3;
-/// Index of the landing page URL (`iLandingPage`).
-pub const LANDING_INDEX: u16 = 1;
 
 /// WebUSB platform capability UUID `3408b638-09a9-47a0-8bfd-a0768815b665`
 /// in the byte order of the descriptor.
@@ -48,26 +40,8 @@ pub fn platform_capability() -> [u8; 21] {
     c[17] = 0x00;
     c[18] = 0x01;
     c[19] = dc::WEBUSB_VENDOR_CODE;
-    c[20] = LANDING_INDEX as u8;
+    c[20] = 0; // iLandingPage: none
     c
-}
-
-/// The landing page as a WebUSB URL descriptor into `buf` (≥ 3 + URL
-/// bytes); returns its length, 0 if `buf` is too small.
-pub fn url_descriptor(buf: &mut [u8]) -> usize {
-    let (scheme, rest) = match dc::LANDING_URL.strip_prefix("https://") {
-        Some(r) => (1u8, r),
-        None => (0u8, dc::LANDING_URL.strip_prefix("http://").unwrap_or(dc::LANDING_URL)),
-    };
-    let n = 3 + rest.len();
-    if buf.len() < n || n > 255 {
-        return 0;
-    }
-    buf[0] = n as u8;
-    buf[1] = URL_DESCRIPTOR;
-    buf[2] = scheme;
-    buf[3..n].copy_from_slice(rest.as_bytes());
-    n
 }
 
 /// Add the developer-channel interface (vendor class; the channel is EP0
@@ -332,36 +306,32 @@ mod tests {
         out
     }
 
+    /// Also: the WebUSB capability stays (the installer page uses it) but
+    /// names no landing page (Chrome's notification at every connection,
+    /// 2026-12-24), and no URL is answered.
     #[test]
-    fn bos_url_and_msos_as_a_browser_and_windows_read_them() {
+    fn bos_and_msos_as_a_browser_and_windows_read_them() {
         for alone in [true, false] {
             let r = ask(
                 alone,
                 &[
                     setup(0x80, 6, 0x0F00, 0, 255),
-                    setup(0xC0, dc::WEBUSB_VENDOR_CODE, LANDING_INDEX, GET_URL, 255),
+                    setup(0xC0, dc::WEBUSB_VENDOR_CODE, 1, 2, 255),
                     setup(0xC0, dc::MSOS_VENDOR_CODE, 0, 7, 512),
-                    setup(0xC0, dc::WEBUSB_VENDOR_CODE, 2, GET_URL, 255),
                     setup(0x80, 6, 0x0100, 0, 18),
                 ],
             );
             let bos = r[0].as_ref().expect("BOS");
             let caps = platform_caps(bos);
             let web = caps.iter().find(|c| c.0 == WEBUSB_UUID).expect("WebUSB capability");
-            assert_eq!(web.1, [0x00, 0x01, dc::WEBUSB_VENDOR_CODE, 1]);
+            assert_eq!(web.1, [0x00, 0x01, dc::WEBUSB_VENDOR_CODE, 0]);
             let ms = caps.iter().find(|c| c.0 == MSOS_UUID).expect("MS OS 2.0 capability");
             // Windows 8.1, set length, vendor code, no alternate enumeration.
             assert_eq!(&ms.1[..4], &windows_version::WIN8_1.to_le_bytes());
             let set_len = usize::from(u16::from_le_bytes([ms.1[4], ms.1[5]]));
             assert_eq!((ms.1[6], ms.1[7]), (dc::MSOS_VENDOR_CODE, 0));
 
-            let url = r[1].as_ref().expect("landing page");
-            assert_eq!((url[1], url[2]), (URL_DESCRIPTOR, 1));
-            assert_eq!(usize::from(url[0]), url.len());
-            assert_eq!(
-                core::str::from_utf8(&url[3..]).unwrap(),
-                dc::LANDING_URL.trim_start_matches("https://")
-            );
+            assert_eq!(r[1], None, "no landing page");
 
             let set = r[2].as_ref().expect("MS OS 2.0 set");
             assert_eq!(set.len(), set_len);
@@ -375,18 +345,8 @@ mod tests {
             let subset = set.windows(4).any(|w| w == [8, 0, 2, 0]);
             assert_eq!(subset, !alone);
 
-            assert_eq!(r[3], None, "unknown URL index rejected");
-            let dev = r[4].as_ref().unwrap();
+            let dev = r[3].as_ref().unwrap();
             assert_eq!(u16::from_le_bytes([dev[2], dev[3]]), 0x0210, "bcdUSB 2.1 so hosts read the BOS");
         }
-    }
-
-    #[test]
-    fn url_descriptor_needs_room() {
-        let mut small = [0u8; 10];
-        assert_eq!(url_descriptor(&mut small), 0);
-        let mut b = [0u8; 255];
-        let n = url_descriptor(&mut b);
-        assert_eq!(n, 3 + dc::LANDING_URL.len() - "https://".len());
     }
 }
