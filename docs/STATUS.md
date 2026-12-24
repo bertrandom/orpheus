@@ -126,8 +126,13 @@ file and numbers fail on `162afc97`). Fuzz smoke, which `test all` did not
 reach, passes alone; all other steps pass. Not run: `dev hil smoke`,
 cargo-fuzz.
 
-**Open:** not on a player yet: the time to the cover, underruns with Big art
-at a new track and after a key, keys while a cover loads.
+**On the player** (same one, with UI-NP and BT-2; healthy start): after each
+of five skips, and after keys, `art: shown after` 0.74-1.16 s in 8-10
+pieces (0.2 s in one piece while paused); 36 loads, two seeks and three
+gapless joins, 0 underruns.
+
+**Open:** a cover with 48 kHz MP3 and FLAC playing (less headroom); keys
+pressed while a cover loads.
 
 ### 2026-11-29 — AU-13b: FM recordings clipped; the FM front end follows the tuner's volume (worker, player)
 
