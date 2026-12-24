@@ -688,7 +688,9 @@ fn request_recovery(code: u8) {
 /// runs whatever the USB task does): asks the USB task for a recovery when
 /// the host goes unanswered, and holds the watchdog (`wdt::USB_WEDGED`)
 /// when recoveries cannot help (`orpheus_usb::liveness`).
-pub fn liveness_tick(l: &mut orpheus_usb::liveness::Liveness) {
+/// Also notices a computer at the cable, and the cable out
+/// (`orpheus_usb::host`).
+pub fn liveness_tick(l: &mut orpheus_usb::liveness::Liveness, host: &mut orpheus_usb::host::HostWatch) {
     use orpheus_usb::liveness::{Sample, Verdict};
     let s = Sample {
         now_ms: (time::now_us() / 1000) as u32,
@@ -698,6 +700,16 @@ pub fn liveness_tick(l: &mut orpheus_usb::liveness::Liveness) {
         setup_waiting: usb::setup_waiting(),
         inits: usb::INITS.load(Ordering::Relaxed),
     };
+    if let Some(link) = host.step(s.vbus, s.setups) {
+        // Unplugged without an eject: the card comes back to the player
+        // (USB Drive's image stays up until Back: the cable may follow).
+        if link == orpheus_usb::host::Link::Unplugged
+            && CURRENT.load(Ordering::Relaxed) == CURRENT_CARD_READER
+        {
+            MODE.signal(Personality::Dev);
+        }
+        crate::ui::HOST_LINK.store(link as u8 + 1, Ordering::Relaxed);
+    }
     let was = wdt::USB_WEDGED.load(Ordering::Relaxed);
     let v = l.step(s);
     match v {

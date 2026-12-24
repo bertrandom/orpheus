@@ -177,6 +177,10 @@ the player, but not yet tried by a person; the open checks are in
 - Bluetooth: music no longer goes silent as soon as it starts (the command
   sent to the module at every start silenced it), and headphones that
   reconnect while Bluetooth starts are shown as connected.
+- Connected to a computer, the player asks what to do (charge only, file
+  transfer, disk image, keyboard), or does what Settings › USB › When
+  connected says; neither happened. Unplugged while the computer had the
+  card, it takes the card back.
 - The screen reader's speech was choppy on the player (its code paged in
   faster than it played); it is continuous alone, and over music the words
   are (TTS-3b). FLAC clicked many times a second: the clock governor took

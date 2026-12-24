@@ -210,9 +210,10 @@ async fn watchdog() {
     // USB-W1: USB liveness, here because this task runs whatever the USB
     // task does; sets `wdt::USB_WEDGED` only when recoveries cannot help.
     let mut usb_live = orpheus_usb::liveness::Liveness::new();
+    let mut usb_host = orpheus_usb::host::HostWatch::new();
     loop {
         Timer::after_millis(1000).await;
-        usbdev::liveness_tick(&mut usb_live);
+        usbdev::liveness_tick(&mut usb_live, &mut usb_host);
         h.check();
         if GOV_ON.load(core::sync::atomic::Ordering::Relaxed) {
             gov.step();
