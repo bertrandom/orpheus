@@ -137,11 +137,23 @@ file and numbers fail on `162afc97`). The parts of `test all` after it, run
 alone: fuzz smoke, settings matrix pass. All other steps pass; slot
 1,613,824 B. Not run: `dev hil smoke`, cargo-fuzz.
 
-With that fix on the same player (healthy start): three gapless MP3 joins
-in Big art, 0 underruns, `lib_us` 10.8–11.5 ms, no `serve: picture` line in
-the log.
+With that fix on the same player (healthy start): three gapless MP3 joins,
+0 underruns, `lib_us` 10.8–11.5 ms. The screen was Big art but showed the
+placeholder (no cover came), and the player was locked by the end: this
+does **not** test the art fix.
 
-**Open:** a file not in the library; other formats' gapless joins (FLAC).
+Found on the way, in code this change does not touch: covers in Big art come
+late while playing, and cost underruns. After `prev` to a track, the
+placeholder stood for about 26 s; the log has 11 lines
+`chore: starved serve:picture 1/3x ms`. Reading: a cover needs about 80 ms,
+more than any headroom allows, so `chore::decide` makes it wait 2 s at a
+roomy moment, else 4 s (`STARVE_US`), while `poll_picture` takes the request
+back after 3 s and asks again, starting the wait anew. When it does run it
+overruns: underruns 0 to 4 in that half minute, the two logged ones
+`ub=serve:picture:81ms`. Not fixed.
+
+**Open:** the art fix at a gapless join with a cover shown; the late covers
+and their underruns (above); a file not in the library; other formats' gapless joins (FLAC).
 Not done: Up next, bookmarks and Resume show file names; the album is empty.
 
 ### 2026-12-23 — BT-2: music silent on real sinks: 0x05 subs swapped (contributor, own player)
