@@ -638,6 +638,26 @@ fn dev_channel_held() -> bool {
     session_on() || test_look_on() || atj2157_hal::persist::test_request().is_some()
 }
 
+/// The last `orpheus_usb::host::Link` + 1 for the UI task, 0 none.
+pub static HOST_LINK: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+/// A computer connected (Settings › USB › When connected: ask, or do what
+/// was chosen), or the cable is out. Not asked while a host test runs: its
+/// keys expect the screens it opened.
+#[inline(never)]
+fn host_link(ui: &mut Ui) {
+    let l = HOST_LINK.swap(0, core::sync::atomic::Ordering::Relaxed);
+    if l == 0 {
+        return;
+    }
+    let host = l == orpheus_usb::host::Link::Host as u8 + 1;
+    if host && dev_channel_held() {
+        return;
+    }
+    let r = ui.shell.event(&mut *ui.fw, Event::Service(ServiceEvent::Usb { host }), now());
+    ui.handle(r);
+}
+
 /// UI loop counters for STATS: iterations, microseconds of work, rows
 /// flushed to the panel.
 pub static LOOPS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
@@ -1264,7 +1284,6 @@ pub async fn ui() {
     let fb = fb.as_mut_slice();
     ui.draw(fb).await;
     publish_top(ui);
-    let mut last_cable = state::snapshot().cable;
     // Auto-off / low-battery timers (ms since boot).
     let mut last_key_ms = now().0;
     let mut low_since = 0u64;
@@ -1322,12 +1341,6 @@ pub async fn ui() {
                     Event::Service(ServiceEvent::Battery { percent: s.percent, charging: s.charge_active() });
                 let r = ui.shell.event(&mut *ui.fw, ev, now());
                 ui.handle(r);
-                if s.cable != last_cable {
-                    last_cable = s.cable;
-                    let r =
-                        ui.shell.event(&mut *ui.fw, Event::Service(ServiceEvent::Usb { host: false }), now());
-                    ui.handle(r);
-                }
             }
             Either4::Third(()) => {}
         }
@@ -1339,6 +1352,7 @@ pub async fn ui() {
             )));
             ui.shell.invalidate();
         }
+        host_link(ui);
         // VER-12: `settings test-set`, `ui screen-off`.
         soak_hooks(ui);
         // VER-13: rotation, keys when locked, the screen timers, the clock's

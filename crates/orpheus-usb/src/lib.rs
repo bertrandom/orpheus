@@ -9,6 +9,7 @@
 extern crate std;
 
 pub mod devchan;
+pub mod host;
 pub mod liveness;
 pub mod msc;
 pub mod webusb;

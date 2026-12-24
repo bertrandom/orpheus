@@ -110,6 +110,14 @@ fn usb_ask_then_always() {
     assert!(s.sys.log.contains(&Logged::Usb(UsbMode::FileTransfer)), "no dialog the second time");
 }
 
+/// The question goes with the cable; what was below it stays.
+#[test]
+fn usb_question_closes_when_unplugged() {
+    let mut s = sim("ok expect-screen:Music set:usb=host expect-screen:UsbConnect");
+    run(&mut s, "set:usb=off expect-screen:Music set:usb=off expect-screen:Music");
+    assert!(!s.sys.log.iter().any(|l| matches!(l, Logged::Usb(_))));
+}
+
 #[test]
 fn low_battery_toasts_then_notice() {
     let mut s = sim("set:battery=15 expect-screen:Home");

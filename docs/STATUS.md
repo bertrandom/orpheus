@@ -97,6 +97,31 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
+### 2026-12-24 — USB-4: the player never noticed a computer (contributor, own player)
+
+Question from a player's owner: can the card mount as a volume, as with the
+stock firmware? The card reader works (`usb msc`), but nothing on the player
+starts it: `ServiceEvent::Usb { host: true }`, which opens the "PC connected"
+question or follows Settings › USB › When connected, came only from the
+simulator. The firmware sent `host: false` at each cable change.
+
+* `orpheus_usb::host::HostWatch`, stepped with the liveness check's samples
+  once a second: a computer is SETUP packets since the cable was put in (a
+  charger sends none). Reported once per cable; two samples without VBUS are
+  "unplugged". A cable that is in at the start is not reported, so a restart
+  after an update or a test shows what it showed before.
+* Unplugged without an eject, the card reader ends and the card goes back
+  to the player: nothing ended it before, so it stayed with USB.
+* The question closes when the cable goes. It is not asked while a host test
+  runs (`dev_channel_held`).
+
+Tests: `regress_a_computer_was_never_noticed`,
+`usb_question_closes_when_unplugged`. Card and USB transfer code untouched,
+throughput not measured.
+
+**Open:** not on a player yet: the question at a connection, none at a
+charger, eject, unplugging without eject.
+
 ### 2026-11-29 — AU-13b: FM recordings clipped; the FM front end follows the tuner's volume (worker, player)
 
 Brief (lead, main `006087c7`): FM recordings clip (the UI-5e tape: 59–70 %

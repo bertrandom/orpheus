@@ -134,6 +134,7 @@ then passed with it).
 | UI-5e on the player: tapes named after a fragment of a scrolling station name ("Tape ansits (FM 92.90)") | 11-28 | UI-5e | `orpheus-tape/tests/split.rs::regress_tape_scrolling_station_name_does_not_name_the_tape` | new, R |
 | UI-5e: the fake tuner sent a RadioText of 4n characters without the segment holding its end mark ("The Pines - Dreamers", 20 characters, never ended: the scripted station named no song) | 11-28 | UI-5e | `orpheus-fm` `radio::tests::regress_fake_rt_of_4n_characters_sends_its_end_mark` | new, R |
 | AU-13b: FM recordings clipped (the radio tape's songs and `rec start fm`: 58–74 % of the samples at full scale, RMS −1 dBFS, at every tuner volume) — the capture used the vendor's FM preset (AUX1 6 kΩ, preamp index 10, digital 25), ≈ 17 dB too hot for this tuner at the default volume, and the tuner's volume reached the ADC | 11-29 | AU-13b | `orpheus-rec/src/fmgain.rs::regress_fm_capture_peaks_below_full_scale_at_every_tuner_volume` (the measured line levels: the old preset peaks at +16.8 dBFS); on the player the suite journey `fm_level` (the meters on the last station: peaks −1…−39 dBFS, no clip) | new |
+| USB-4: connected to a computer the player never asked what to do, and When connected did nothing | 12-24 | this commit | `orpheus_usb::host::regress_a_computer_was_never_noticed` | new |
 
 ## Test-infrastructure fixes (no `regress_` test needed)
 
