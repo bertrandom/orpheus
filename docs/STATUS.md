@@ -111,10 +111,9 @@ the cover.
   (`player.rs`, `Cover`): the load runs behind it. New text on a band
   already drawn, or while a cover loads, goes on an opaque band (dimmed
   twice, the old text would show). Standard keeps its cover the same way.
-* `track_art` keeps the last track's art published while it looks (so for
-  that moment the new names can stand with the old cover) and publishes
-  "no art" when a cover has to be made, which takes seconds. The same art
-  again keeps its number and is not loaded again.
+* `track_art` keeps the last track's art published until the next one's is
+  known (so for that time the new names stand with the old cover). The same
+  art again keeps its number and is not loaded again.
 * Art that cannot be shown is asked for once, not at every redraw.
 * The title band stays 5 s after a key (3 before; owner's request).
 
@@ -136,6 +135,13 @@ opaque band over the old cover, the new cover after about 1 s, the band
 gone about 6 s after the key. Two loads a skip (0.84-1.06 s, 8-9 pieces),
 0 underruns. (A shot during a load shows the frame buffer half written;
 the panel gets it when the load is done.)
+
+The owner then still saw the placeholder briefly at Next: this first
+version published "no art" while a cover not in the cache was made. The log
+has `pic: decode` with `slow 616-620 ms` for each song reached the first
+time; the two skips above went to songs with their covers in the cache.
+Now the last cover stays for that time too, and is not loaded again
+meanwhile. Not on a player yet.
 
 **Open:** a skip to an album with another cover; keys pressed during a load;
 Standard, by eye.

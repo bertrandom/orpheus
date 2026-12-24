@@ -693,9 +693,9 @@ fn file_key(serial: u32, e: &DirEntry) -> ThumbKey {
 /// the audio decoder takes the arena; gives up as soon as a player request
 /// arrives (the track is being skipped).
 pub async fn track_art(vol: &mut Vol, ring: &mut Ring, arena: &mut [u8], srv: &mut Server, l: Locator) {
-    // The previous track's art stays published while this one's is looked up
-    // (the screen keeps that cover until the next is there), but not while
-    // a cover is made, which takes seconds.
+    // The previous track's art stays published until this one's is known,
+    // also while its cover is made (about 0.6 s for a 640 × 640 JPEG): the
+    // screen keeps that cover until the next is there.
     let serial = vol.serial();
     let mut e = DirEntry::new();
     if vol.open_locator(l, &mut e).await.is_err() {
@@ -711,7 +711,6 @@ pub async fn track_art(vol: &mut Vol, ring: &mut Ring, arena: &mut [u8], srv: &m
         // Recorded before: no embedded picture.
         Some(_) => {}
         None => {
-            srv.set_art(None);
             if let Some(at) = embedded(vol, ring, arena, &e).await
                 && make_art(vol, ring, arena, &e, Some(at), &key).await
             {
@@ -736,7 +735,7 @@ pub async fn track_art(vol: &mut Vol, ring: &mut Ring, arena: &mut [u8], srv: &m
     if player_waiting() {
         return;
     }
-    let art = folder_art(vol, ring, arena, srv, l, &mut e, serial).await;
+    let art = folder_art(vol, ring, arena, l, &mut e, serial).await;
     if !player_waiting() {
         srv.folder_art = Some((l.dir, art));
     }
@@ -766,7 +765,6 @@ async fn folder_art(
     vol: &mut Vol,
     ring: &mut Ring,
     arena: &mut [u8],
-    srv: &mut Server,
     l: Locator,
     e: &mut DirEntry,
     serial: u32,
@@ -779,7 +777,6 @@ async fn folder_art(
         Some(m) if m.orig_w > 0 => Some(ArtRef { key }),
         Some(_) => None,
         None => {
-            srv.set_art(None);
             if make_art(vol, ring, arena, e, None, &key).await {
                 return Some(ArtRef { key });
             }
