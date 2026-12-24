@@ -4,6 +4,9 @@
 //! More than twelve apps (Books, M15, and the Sequencer, M17, with Games)
 //! make a fourth row: the
 //! grid scrolls by rows to keep the focused cell in view.
+//!
+//! When every app shown has a full-size picture (`crate::covers`), Home is
+//! one picture at a time instead: each key moves by one, round at the ends.
 
 use orpheus_ui::event::{Event, Key, KeyPhase, UiEvent};
 use orpheus_ui::geom::Rect;
@@ -31,6 +34,8 @@ pub struct HomeScreen {
     drawn_focus: Option<u8>,
     /// The first row drawn (more than twelve apps).
     drawn_row: u8,
+    /// Every app shown has a full-size picture: one at a time.
+    covers: bool,
     lang: Lang,
 }
 
@@ -46,6 +51,7 @@ impl HomeScreen {
                 self.n += 1;
             }
         }
+        self.covers = self.n > 0 && (0..self.n).all(|p| self.app(p).is_some_and(|a| a.cover().is_some()));
         self.focus = self.focus.min(self.n.saturating_sub(1));
     }
 
@@ -89,6 +95,8 @@ impl HomeScreen {
         let next = match k {
             Key::Next => (p + 1) % n,
             Key::Prev => (p + n - 1) % n,
+            Key::Down if self.covers => (p + 1) % n,
+            Key::Up if self.covers => (p + n - 1) % n,
             Key::Down | Key::Up => {
                 // Move by a row, wrapping within the column; empty cells
                 // are skipped.
@@ -142,7 +150,9 @@ impl<S: Services + ?Sized> Screen<S> for HomeScreen {
                 let f = self.step(k);
                 if f != self.focus {
                     self.focus = f;
-                    if mini_player(cx.svc).is_some()
+                    // (A picture says which app it is; the name would cover it.)
+                    if !self.covers
+                        && mini_player(cx.svc).is_some()
                         && let Some(app) = self.app(f)
                     {
                         cx.ui.toast_for(self.lang.get(app.label()), 1000);
@@ -231,6 +241,11 @@ impl<S: Services + ?Sized> Screen<S> for HomeScreen {
         let row = self.top_row();
         match (dirty, self.drawn_focus) {
             (Dirty::Changed, Some(old)) if old == self.focus => {}
+            _ if self.covers => {
+                if let Some(c) = self.app(self.focus).and_then(App::cover) {
+                    c.draw(g);
+                }
+            }
             (Dirty::Changed, Some(old)) if row == self.drawn_row => {
                 self.draw_cell(g, old);
                 self.draw_cell(g, self.focus);
@@ -302,6 +317,25 @@ mod tests {
         let mut small = home(5);
         small.focus = 2;
         assert_eq!(small.step(Key::Down), 2, "nothing below or above: stay");
+    }
+
+    /// Full-size pictures: every key goes round, both ways.
+    #[test]
+    fn covers_go_round() {
+        let mut h = home(3);
+        h.covers = true;
+        for (k, seen) in [
+            (Key::Next, [1, 2, 0, 1]),
+            (Key::Down, [1, 2, 0, 1]),
+            (Key::Prev, [2, 1, 0, 2]),
+            (Key::Up, [2, 1, 0, 2]),
+        ] {
+            h.focus = 0;
+            for want in seen {
+                h.focus = h.step(k);
+                assert_eq!(h.focus, want, "{k:?}");
+            }
+        }
     }
 
     /// Thirteen apps (Books with Games): a fourth row, the grid scrolls to

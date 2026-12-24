@@ -52,6 +52,10 @@ OK opens the app. The bottom row names the highlighted app, or shows the
 small player while music plays. Settings › Display › Home screen chooses
 which apps appear (at first Music, Bluetooth and Settings).
 
+While Home has only Music, Bluetooth and Settings, it shows one full-size
+picture at a time: Down or Next goes to the next, Up or Prev to the one
+before, round at the ends. With any other app on Home, it is the grid.
+
 ## Screen off and lock
 
 Press **Power** to switch the screen off and lock the keys; music keeps

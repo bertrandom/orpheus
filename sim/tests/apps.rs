@@ -204,6 +204,34 @@ fn home_default_shows_music_bluetooth_settings() {
     run(&mut s, "next ok expect-screen:Radio");
 }
 
+/// The default Home is one full-size picture at a time, over the whole
+/// content area, and goes round; an app without a picture brings the grid
+/// back.
+#[test]
+fn home_pictures_fill_the_content_and_go_round() {
+    let content = |s: &AppSim| s.fb[128 * 14..128 * 110].to_vec();
+    let mut s = sim("set:home=default wait:100");
+    let music = content(&s);
+    let mut seen = vec![music.clone()];
+    for _ in 0..2 {
+        run(&mut s, "down wait:100");
+        assert!(!seen.contains(&content(&s)), "another picture");
+        seen.push(content(&s));
+    }
+    run(&mut s, "down wait:100");
+    assert!(content(&s) == music, "past the last: the first");
+    run(&mut s, "up wait:100");
+    assert!(content(&s) == seen[2], "before the first: the last");
+    run(&mut s, "ok expect-screen:Settings back wait:100");
+    assert!(content(&s) == seen[2], "Back returns to the picture");
+    // No name over the picture while a song is loaded.
+    let mut s = sim("set:home=default set:playing=1 next wait:300");
+    assert!(content(&s) == seen[1]);
+    // Radio has no picture.
+    s = sim("set:home=default prev ok down*2 ok down*11 ok down*2 ok hold:back expect-screen:Home wait:100");
+    assert!(!seen.contains(&content(&s)));
+}
+
 #[test]
 fn home_grid_and_hidden_apps() {
     let mut s = sim("set:card=absent ok expect-screen:Notice back");

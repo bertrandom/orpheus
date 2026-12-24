@@ -308,6 +308,11 @@ since 2026-12-24: Music, Bluetooth and Settings shown, the others hidden
 or unsupported in the running build (see 06-connectivity §"Bluetooth") are
 hidden, not greyed.
 
+`my-player` (2026-12-24, the owner's wish): when every app shown has a
+full-size picture (`orpheus_apps::covers`: Music, Bluetooth, Settings), Home
+is one 128 × 96 picture at a time; Down/Next and Up/Prev go round, no name
+toast. Any other app shown brings the grid back.
+
 ### 6.3 Lock and screen-off
 
 Power tap, or the backlight timeout followed by the lock timeout, turns the

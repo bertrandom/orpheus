@@ -142,6 +142,9 @@ the player, but not yet tried by a person; the open checks are in
 
 ### Changed
 
+- Home shows one full-size synthwave picture at a time for Music, Bluetooth
+  and Settings; every direction key moves to the next or previous one, round
+  at the ends. With any other app switched on, Home is the icon grid.
 - This branch's firmware has no Books app and no screen reader; the memory
   they held is free. Book files stay on the card. The simulator still has
   both.

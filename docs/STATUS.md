@@ -97,6 +97,19 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
+### 2026-12-24 — `my-player`: Home's full-size pictures (contributor, own player)
+
+The owner's wish: synthwave pictures for Music, Bluetooth and Settings over
+the whole content area (128 × 96), going round. `orpheus_apps::covers`, three
+strips of 8 KiB each (a static over a 16 KiB rodata group would be resident);
+sources and prompts in `crates/orpheus-apps/art/home/README.md`. Home uses
+them when every app it shows has one, else the grid as before.
+
+Tests: `covers_go_round`, `home_pictures_fill_the_content_and_go_round`,
+goldens `books_home_default*`.
+
+**Open:** not on a player yet.
+
 ### 2026-12-24 — `my-player`: no Books, no screen reader (contributor, own player)
 
 The owner's choice, for memory: the firmware's default features are empty
@@ -120,8 +133,9 @@ The RAM goes to the stack's room; no buffer was enlarged. Budgets unchanged.
 5,152 of 18,176 B). Home shows its three apps; Settings › Accessibility has
 Text size, Hold delay and Key repeat only.
 
-**Open:** the full gate for this commit was still running when this was
-written; `dev hil smoke` and the suite's Books and screen reader journeys
+Gate: only `speex/uwb_vbr_q7.spx` fails, as on `main`.
+
+**Open:** `dev hil smoke` and the suite's Books and screen reader journeys
 not run.
 
 ### 2026-12-24 — USB-4: the player never noticed a computer (contributor, own player)

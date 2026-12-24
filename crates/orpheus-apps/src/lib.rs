@@ -12,6 +12,7 @@
 #[cfg(feature = "books")]
 pub mod books;
 pub mod browse;
+pub mod covers;
 #[cfg(feature = "games")]
 pub mod games;
 pub mod icons;
