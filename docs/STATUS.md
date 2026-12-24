@@ -123,7 +123,22 @@ it.
 
 Test: `regress_big_art_skip_shows_no_placeholder`.
 
-**Open:** not on a player yet.
+Gate (`gate --no-dev`, Debian container, aarch64): **failed on one step**,
+`test all`: `test codecs` 225 of 226 files, `speex/uwb_vbr_q7.spx` (the same
+file and numbers fail on `162afc97`). Fuzz smoke and the settings matrix,
+run alone, pass; all other steps pass: resident 61,332 B, bss 146,792 B,
+stack margin 4,248 B. Not run: `dev hil smoke`, cargo-fuzz.
+
+**On the player** (with BT-2, MP3; healthy start): two skips within an
+album in Big art, `ui top` `screen=1` before and after each, 34 and 28
+`dev shot`s over 9 s each: no placeholder in any; the new title on the
+opaque band over the old cover, the new cover after about 1 s, the band
+gone about 6 s after the key. Two loads a skip (0.84-1.06 s, 8-9 pieces),
+0 underruns. (A shot during a load shows the frame buffer half written;
+the panel gets it when the load is done.)
+
+**Open:** a skip to an album with another cover; keys pressed during a load;
+Standard, by eye.
 
 ### 2026-12-24 — UI-ART: Big art's cover came late while playing, with underruns (contributor)
 
