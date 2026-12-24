@@ -115,7 +115,14 @@ The RAM goes to the stack's room; no buffer was enlarged. Budgets unchanged.
 `stack.toml`: `GlyphCache::get` is its own function only with Books (now
 `optional`). The setting-id test skips the screen reader's ids without it.
 
-**Open:** not on a player yet.
+**On the player** (`406853a4`, slot A): healthy start, song and place kept,
+`settings changed` as before (`601=1`), stack free 30,224 of 43,264 B (was
+5,152 of 18,176 B). Home shows its three apps; Settings › Accessibility has
+Text size, Hold delay and Key repeat only.
+
+**Open:** the full gate for this commit was still running when this was
+written; `dev hil smoke` and the suite's Books and screen reader journeys
+not run.
 
 ### 2026-12-24 — USB-4: the player never noticed a computer (contributor, own player)
 
@@ -139,8 +146,12 @@ Tests: `regress_a_computer_was_never_noticed`,
 `usb_question_closes_when_unplugged`. Card and USB transfer code untouched,
 throughput not measured.
 
-**Open:** not on a player yet: the question at a connection, none at a
-charger, eject, unplugging without eject.
+**On the player** (`74fb1600`): log after a reconnection by the owner: "card
+reader on", "card returned"; music played and a new queue was chosen after
+it. Gate: only `speex/uwb_vbr_q7.spx` fails, as on `main`.
+
+**Open:** the question itself, Finder's volume and the eject by eye (owner);
+none at a charger; unplugging without eject.
 
 ### 2026-12-24 — `my-player`: Home's default apps, no WebUSB landing page (contributor, own player)
 
