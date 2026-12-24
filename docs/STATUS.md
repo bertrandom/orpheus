@@ -97,6 +97,38 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
+### 2026-12-24 — UI-ART: Big art's cover came late while playing, with underruns (contributor)
+
+On a player (MP3, 44.1 kHz): the placeholder stood for about 26 s after
+`prev`; the log had 11 lines `chore: starved serve:picture 1/3x ms`, then
+`serve: picture 80 ms while playing` with `ub=serve:picture:81ms`.
+
+* **Late**: the cover needed 81 ms, more than any budget, so `decide` let it
+  run only by starvation (2 s at a roomy moment, else 4 s). The UI took the
+  request back after 3 s and sent it again: the wait began anew each time.
+  Now it waits `chore::LOST_MS` (5 s) since the job's last progress.
+* **Underruns**: the cover was read in one piece. It is now a job
+  (`pictures::ArtRun`, kinds `artfind`, `art`) read while the chore's
+  budget lasts: path walk in stretches, open, then 1 KiB of pixels at a
+  time. Between the pieces the UI can take the frame buffer back (a key).
+* Its state is in the decoder arena's tail (`audio::TAIL`): in `SERVER` it
+  took 168 B of SRAM0 and went by value through the deepest stack path
+  (resident 52 B over, margin 3,824 B). Now resident 61,332 B (+8), bss
+  146,792 B, stack margin 4,248 B (budget 4,096).
+* The log says `art: shown after N ms, pieces N`.
+
+Tests: `regress_a_waiting_cover_was_taken_back_before_its_turn`,
+`regress_a_cover_is_read_in_short_parts`.
+
+Gate (`gate --no-dev`, Debian container, aarch64): **failed on one step**,
+`test all`: `test codecs` 225 of 226 files, `speex/uwb_vbr_q7.spx` (the same
+file and numbers fail on `162afc97`). Fuzz smoke, which `test all` did not
+reach, passes alone; all other steps pass. Not run: `dev hil smoke`,
+cargo-fuzz.
+
+**Open:** not on a player yet: the time to the cover, underruns with Big art
+at a new track and after a key, keys while a cover loads.
+
 ### 2026-12-24 — UI-NP: artist and title on the player's Now Playing (contributor)
 
 Report from a player's owner: Now Playing (Standard and Big art) shows the

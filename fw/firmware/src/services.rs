@@ -89,8 +89,6 @@ pub struct Fw {
     pub pic_state: core::cell::Cell<PicState>,
     /// The job out (its number): the UI draws nothing until it is back.
     pub pic_lent: Option<u32>,
-    /// When it was sent (ms), to take it back if it never starts.
-    pub pic_since: u64,
     pic_seq: u32,
     /// A picture was not asked for because something covered the screen:
     /// redraw once it is gone.
@@ -275,7 +273,6 @@ impl Fw {
             pic_want: core::cell::Cell::new(None),
             pic_state: core::cell::Cell::new(PicState::Nothing),
             pic_lent: None,
-            pic_since: 0,
             pic_seq: 0,
             pic_after_overlay: false,
             lib_seen: (LibraryState::Missing, 0),
@@ -344,10 +341,10 @@ impl Fw {
         }
         job.seq = self.pic_seq;
         media::PIC_CANCEL.store(false, Ordering::Relaxed);
+        media::PIC_AT.store(now_ms as u32, Ordering::Relaxed);
         media::PIC_SLOT.store(job.seq, Ordering::Release);
         if media::try_request(media::Req::Picture(job)) {
             self.pic_lent = Some(job.seq);
-            self.pic_since = now_ms;
         } else {
             media::PIC_SLOT.store(0, Ordering::Release);
             self.picture_dropped();
@@ -370,8 +367,8 @@ impl Fw {
 
     /// Every UI loop while a picture job is out: finish it if the card task
     /// is done (its data-ready tag may have been lost in a full channel);
-    /// take it back if it has waited 3 s without starting (the card task is
-    /// busy elsewhere, e.g. the card is with USB).
+    /// take it back if it made no progress for `chore::LOST_MS` (the card
+    /// task is busy elsewhere, e.g. the card is with USB).
     #[inline(never)]
     pub fn poll_picture(&mut self, now_ms: u64) {
         let Some(seq) = self.pic_lent else { return };
@@ -383,7 +380,9 @@ impl Fw {
                 first: 0,
                 count: 0,
             }));
-        } else if slot == seq && now_ms.saturating_sub(self.pic_since) > 3000 {
+        } else if slot == seq
+            && orpheus_audio::chore::lost(now_ms as u32, media::PIC_AT.load(Ordering::Relaxed))
+        {
             self.reclaim_picture();
         }
     }
