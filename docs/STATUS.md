@@ -118,7 +118,18 @@ answered the file name and no artist; the library lookup at each track
   title tag).
 
 Tests: `regress_now_playing_names_from_the_library`,
-`regress_now_playing_redraws_for_the_artist`.
+`regress_now_playing_redraws_for_the_artist`,
+`regress_now_playing_names_keep_the_art`.
+
+**On the player** (first version, with the Bluetooth fix; healthy start):
+"The Muffs – Love" in Standard, title and artist in Big art, the title in
+the mini player (`dev shot`); before, "10 - Love". One gapless MP3 join in
+Big art: `lib_us` 11.6 ms (9.1 before, another join), no underrun during the
+lookups (`u=1 u_meta=1`: the one was at the join itself, `ub: join=1`,
+decoder open 39.7 ms with 29 ms queued; not explained). The log showed the
+names' arrival counted as a new track, so Big art read its cover again
+(`serve: picture 78 ms while playing`). Fixed: `Snap` keeps the file and its
+names apart, and new names redraw only their line.
 
 Gate (`gate --no-dev`, Debian container, aarch64): **failed on one step**,
 `test all`: `test codecs` 225 of 226 files, `speex/uwb_vbr_q7.spx` (the same
@@ -126,9 +137,8 @@ file and numbers fail on `162afc97`). The parts of `test all` after it, run
 alone: fuzz smoke, settings matrix pass. All other steps pass; slot
 1,613,824 B. Not run: `dev hil smoke`, cargo-fuzz.
 
-**Open:** not on a player yet: names on both views, a gapless album
-(underruns, `lib` chore time), a file not in the library. Not done: Up
-next, bookmarks and Resume show file names; the album is empty.
+**Open:** the art fix is not on a player yet; then a gapless album in Big
+art (underruns), a file not in the library. Not done: Up next, bookmarks and Resume show file names; the album is empty.
 
 ### 2026-12-23 — BT-2: music silent on real sinks: 0x05 subs swapped (contributor, own player)
 
