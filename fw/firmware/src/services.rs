@@ -460,11 +460,31 @@ impl Fw {
         })
     }
 
+    /// The title and artist to show for the current track: the library's,
+    /// else the file name and no artist.
+    fn names(&self) -> (&str, &str) {
+        // SAFETY: the UI task's copy, written only by `sync_player`
+        // (`&mut self`), so it does not change while `self` is borrowed.
+        match unsafe { crate::library::shown_names(self.player.names) } {
+            Some(n) => (n.title.as_str(), n.artist.as_str()),
+            None => (self.player.title.as_str(), ""),
+        }
+    }
+
     /// Copy the player snapshot (every UI loop), and the windows that
     /// follow it.
     #[inline(never)]
     pub fn sync_player(&mut self) {
-        self.player = critical_section::with(|cs| *media::PLAYER.borrow(cs).borrow());
+        let names = self.player.names;
+        self.player = critical_section::with(|cs| {
+            let p = *media::PLAYER.borrow(cs).borrow();
+            if p.names != names {
+                // SAFETY: the UI task, with `&mut self`: no name read
+                // through `self` ([`Fw::names`]) is borrowed.
+                unsafe { crate::library::take_names(cs, p.names) };
+            }
+            p
+        });
         let p = self.player;
         if p.bm_gen != self.bm_seen {
             self.bm_seen = p.bm_gen;
@@ -1082,7 +1102,8 @@ impl PlaybackService for Fw {
         } else {
             0
         };
-        Some(Playing { source: p.source, title: p.title.as_str(), artist: "", progress })
+        let (title, artist) = self.names();
+        Some(Playing { source: p.source, title, artist, progress })
     }
     fn volume_step(&mut self, delta: i8) -> (u8, u8) {
         let max = u8::try_from(self.settings.get(id::VOLUME_LIMIT)).unwrap_or(30);
@@ -1261,9 +1282,10 @@ impl PlayerService for Fw {
         if p.source == Source::Idle {
             return None;
         }
+        let (title, artist) = self.names();
         Some(TrackInfo {
-            title: p.title.as_str(),
-            artist: "",
+            title,
+            artist,
             album: "",
             file: p.file,
             path: "",

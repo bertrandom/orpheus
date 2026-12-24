@@ -1663,7 +1663,8 @@ struct Blk {
     /// The decoder reached the end of the stream.
     natural: bool,
     // Chores (see `ROOMY`): the read-ahead open, a waiting request, the
-    // gapless track's library place (1: start, 2: steps) and art (3).
+    // gapless track's library place (1: start, 2: steps), its names there
+    // (4) and art (3).
     serve_due: bool,
     pf_due: Option<u32>,
     meta: u8,
@@ -2224,8 +2225,17 @@ async fn chores(
             _ => true,
         };
         if done {
-            b.meta = 3;
+            let found = critical_section::with(|cs| media::PLAYER.borrow(cs).borrow().lib_now.is_some());
+            b.meta = if found { 4 } else { 3 };
         }
+        jset(J_LIB_US, jget(J_LIB_US).max(now32().wrapping_sub(t0)));
+        note_as(UB_LIB, due.kind as u8, t0);
+    } else if b.meta == 4 {
+        // Its title and artist, a chore of their own.
+        if let Some(t) = b.st.track {
+            crate::library::find_names(vol, srv, t).await;
+        }
+        b.meta = 3;
         jset(J_LIB_US, jget(J_LIB_US).max(now32().wrapping_sub(t0)));
         note_as(UB_LIB, due.kind as u8, t0);
     } else {
@@ -2949,8 +2959,9 @@ async fn play_item(
                 let Some(h) = Apart(open_target(vol, srv, o.target, None, &mut ring.file)).await else {
                     return after(srv.feed(Event::OpenFailed));
                 };
-                // Its place in the music library ("Go to album / artist").
-                Apart(crate::library::find_now(vol, srv, h.0.locator())).await;
+                // Its place in the music library ("Go to album / artist"),
+                // its title and artist.
+                Apart(crate::library::find_now(vol, srv, h.0)).await;
                 // Album art while the arena is still free (AU-14).
                 Apart(crate::pictures::track_art(vol, ring, arena, srv, h.0.locator())).await;
                 h
@@ -3044,6 +3055,7 @@ fn publish_track(t: TrackRef, title: &media::Name) {
     let l = t.locator();
     media::player_update(|p| {
         p.title = *title;
+        p.names = 0;
         p.file = orpheus_apps::services::FileRef { dir: l.dir, index: l.index };
     });
 }

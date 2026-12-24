@@ -29,6 +29,7 @@ then passed with it).
 | `fm on` with music playing left the radio off | 11-24 | `ebc145a5` | `fm on` during `playdir` (STATUS lead check) | device (firmware task glue) |
 | Recorder captured silence (mic front end on the wrong side) | 11-24 | `596ee066` | `atj2157_pac::adc::regress_mic_front_end_is_the_left_side` (values moved to `adc::mic_mix_for_mic`/`ctl_for_mic`) | new, R |
 | Analogue output near-silent: PA volume 0 at power-up | 11-24 | `94e9e62e` | `dev cmd "fm status"`: `pa_ctl` bits 14:12 = 7; user check 9 | device (VERBATIM register sequence in the HAL) |
+| Now Playing on the player showed the file name, never the artist and title | 12-24 | this commit | `orpheus-library/tests/library.rs::regress_now_playing_names_from_the_library`, `orpheus_apps::screens::player::regress_now_playing_redraws_for_the_artist`; the player's screen | new |
 | Bluetooth volume keys without effect on a non-scaling sink | 11-24 | `84085395` | `orpheus_bt::proto::regress_bt_volume_keys_act_at_the_dac` (policy moved to `proto::dac_level`, `SINK_VOLUME_SENT`) | new, R |
 | Bluetooth stream silent: 0x26 never sent | 11-24 | `ba89d1ce` | `orpheus_bt::transmitter::connect_sends_player_volume` | covered |
 | Bluetooth addresses shown byte-reversed | 11-24 | `ba89d1ce` | `orpheus_bt::proto::events` | covered |

@@ -161,6 +161,9 @@ the player, but not yet tried by a person; the open checks are in
 
 ### Fixed
 
+- Now Playing on the player shows the artist and title of a tagged song
+  (from the music library) instead of its file name, as the simulator
+  does; the small player line shows the title.
 - The screen reader's speech was choppy on the player (its code paged in
   faster than it played); it is continuous alone, and over music the words
   are (TTS-3b). FLAC clicked many times a second: the clock governor took

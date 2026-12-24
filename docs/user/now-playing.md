@@ -10,6 +10,10 @@ album in big letters instead of the cover.
 
 ![Now Playing](../shots/media_np_dark_latin.png)
 
+The artist and title come from the music library. A song that is not in it
+yet (it is still being built, or the file is new) shows its file name, and
+so does the next song for its first seconds when tracks play without a gap.
+
 ## Keys
 
 | Key | Press | Hold |

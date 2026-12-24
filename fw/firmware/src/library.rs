@@ -46,7 +46,7 @@ use orpheus_index::card::{CardIo, Handles, Mode, Place};
 use orpheus_index::{FileName, LetterTable};
 use orpheus_library::card::{CardTags, TagState};
 use orpheus_library::{
-    Config, FindStep, Item, ItemKind, LIBRARY_DIR, Library, List, Progress, SampleStep, Suspended,
+    Config, FindStep, Item, ItemKind, LIBRARY_DIR, Library, List, Progress, SampleStep, Suspended, TrackRef,
 };
 
 use crate::media::{self, Io, QUEUE, Server, Vol, WINDOW};
@@ -179,13 +179,75 @@ impl Default for LibState {
 /// (end of the slot) nothing but this state is needed.
 type Slot = Option<Suspended>;
 
-/// Bytes at the end of the decoder arena that hold the build's [`Slot`]
-/// and where the library file was found (`place_ref`; the arena the card
-/// task lends to everything else is shorter by this much). No playback
-/// uses that part: the largest decoder need (Opus, 60,008 B) plus the 2 KiB
-/// kept free while playing leave 3.4 KiB of the 64 KiB unused.
-pub const STATE: usize = SLOT_BYTES + ((core::mem::size_of::<Option<Place>>() + 7) & !7);
+/// Bytes at the end of the decoder arena that hold the build's [`Slot`],
+/// where the library file was found (`place_ref`) and the current track's
+/// names ([`NamesMem`]; the arena the card task lends to everything else
+/// is shorter by this much). No playback uses that part: the largest
+/// decoder need (Opus, 60,008 B) plus the 2 KiB kept free while playing
+/// leave 3.4 KiB of the 64 KiB unused.
+pub const STATE: usize = NAMES_AT + ((core::mem::size_of::<NamesMem>() + 7) & !7);
 const SLOT_BYTES: usize = (core::mem::size_of::<Slot>() + 7) & !7;
+const NAMES_AT: usize = SLOT_BYTES + ((core::mem::size_of::<Option<Place>>() + 7) & !7);
+
+/// The current track's title and artist from the library.
+#[derive(Clone, Copy)]
+pub struct Names {
+    pub title: media::Name,
+    pub artist: media::Name,
+}
+
+/// The names twice: the card task (RT executor) can interrupt the UI while
+/// it draws, so the UI reads a copy of its own.
+struct NamesMem {
+    /// Written by the card task ([`names`]), read by [`take_names`]; both
+    /// in a critical section.
+    card: Names,
+    /// The UI task's ([`take_names`], [`shown_names`]).
+    ui: Names,
+    /// The last `PlayerSnap::names` published with `card` (never 0).
+    seq: u8,
+}
+
+/// Where the names are ([`init`]); null before.
+fn names_mem() -> *mut NamesMem {
+    // SAFETY: `SLOT` is written once, by `init`, before `PlayerSnap::names`
+    // is first published non-zero in a critical section; the callers look
+    // here only after that. `NAMES_AT` is inside the `STATE` bytes there.
+    unsafe {
+        let p = *(&raw const SLOT);
+        if p.is_null() { core::ptr::null_mut() } else { p.cast::<u8>().add(NAMES_AT).cast() }
+    }
+}
+
+/// The names published as `generation` (`PlayerSnap::names`) into the UI's
+/// copy; nothing for 0.
+///
+/// # Safety
+/// Only from the UI task, while nothing from [`shown_names`] is borrowed.
+pub unsafe fn take_names(_cs: critical_section::CriticalSection<'_>, generation: u8) {
+    if generation == 0 {
+        return;
+    }
+    let p = names_mem();
+    if !p.is_null() {
+        // SAFETY: both written by `init`; `card` changes only in a critical
+        // section (this is one), `ui` is the caller's.
+        unsafe { (&raw mut (*p).ui).write((&raw const (*p).card).read()) };
+    }
+}
+
+/// The UI's copy of the names; `None` without any (`generation` 0).
+///
+/// # Safety
+/// Only from the UI task, and dropped before the next [`take_names`].
+pub unsafe fn shown_names<'a>(generation: u8) -> Option<&'a Names> {
+    let p = names_mem();
+    if generation == 0 || p.is_null() {
+        return None;
+    }
+    // SAFETY: written by `init`, changed only by `take_names` (the caller).
+    Some(unsafe { &(*p).ui })
+}
 
 /// Where the [`Slot`] is ([`init`]); only the card task touches it.
 static mut SLOT: *mut Slot = core::ptr::null_mut();
@@ -196,6 +258,7 @@ static mut SLOT: *mut Slot = core::ptr::null_mut();
 pub fn init(mem: &'static mut [u8]) {
     let p = mem.as_mut_ptr().cast::<Slot>();
     const { assert!(core::mem::align_of::<Option<Place>>() <= 8) };
+    const { assert!(core::mem::align_of::<NamesMem>() <= 8) };
     if mem.len() >= STATE && p.align_offset(8) == 0 {
         // SAFETY: `mem` is large and aligned enough (8: the place after the
         // slot is aligned too), and from now on used only through `SLOT`
@@ -203,6 +266,8 @@ pub fn init(mem: &'static mut [u8]) {
         unsafe {
             p.write(None);
             p.cast::<u8>().add(SLOT_BYTES).cast::<Option<Place>>().write(None);
+            const NONE: Names = Names { title: media::Name::EMPTY, artist: media::Name::EMPTY };
+            p.cast::<u8>().add(NAMES_AT).cast::<NamesMem>().write(NamesMem { card: NONE, ui: NONE, seq: 0 });
             *(&raw mut SLOT) = p;
         }
     }
@@ -741,11 +806,57 @@ fn find_all(io: &Io<'_, '_>, lib: &Library, mut st: FindStep) -> bool {
     false
 }
 
-/// The track that opens, in the library, all at once (no audio is playing
-/// yet).
-pub async fn find_now(vol: &mut Vol, srv: &mut Server, loc: Locator) {
+/// The title and artist of `t`, at the place just found, for the UI (three
+/// small reads).
+#[inline(never)]
+fn names(io: &Io<'_, '_>, lib: &Library, t: &TrackRef) {
+    let Some(id) = critical_section::with(|cs| media::PLAYER.borrow(cs).borrow().lib_now.map(|n| n.track))
+    else {
+        return;
+    };
+    let (mut a, mut b) = ([0u8; 128], [0u8; 128]);
+    if let Ok(Some((title, artist))) = lib.names(&mut io.store(), id, t, &mut a, &mut b) {
+        let n = Names { title: media::Name::new(title), artist: media::Name::new(artist) };
+        let mem = names_mem();
+        if mem.is_null() {
+            return;
+        }
+        media::player_update(|p| {
+            // SAFETY: in `init`'s memory; `player_update` is a critical
+            // section, the only place `card` is read or written; `seq` is
+            // this task's.
+            p.names = unsafe {
+                (&raw mut (*mem).card).write(n);
+                // Another number than the UI saw last, also when it missed
+                // the 0 in between (`publish_track`).
+                let seq = (*mem).seq.checked_add(1).unwrap_or(1);
+                (*mem).seq = seq;
+                seq
+            };
+        });
+    }
+}
+
+/// [`names`] in a session of its own, after a search that found the track
+/// ([`find_more`]).
+pub async fn find_names(vol: &mut Vol, srv: &Server, t: TrackRef) {
+    let Some(lib) = srv.lib.lib.as_ref() else { return };
+    with_lib(vol, lib, |io| names(io, lib, &t)).await;
+}
+
+/// The track that opens, in the library with its names, all at once (no
+/// audio is playing yet).
+pub async fn find_now(vol: &mut Vol, srv: &mut Server, t: TrackRef) {
+    let loc = t.locator();
     let Some(st) = find_begin(srv, loc) else { return };
     let Some(lib) = srv.lib.lib.as_ref() else { return };
-    let found = with_lib(vol, lib, |io| find_all(io, lib, st)).await;
+    let found = with_lib(vol, lib, |io| {
+        let found = find_all(io, lib, st);
+        if found {
+            names(io, lib, &t);
+        }
+        found
+    })
+    .await;
     srv.lib.miss_dir = (!found).then_some(loc.dir);
 }

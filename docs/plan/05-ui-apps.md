@@ -503,6 +503,12 @@ point of the change. Swapping two UI elements."
   changes. Goldens: `media_np_*` (at rest), `media_np_scrolled_*` (2 s
   in); host test `settings_matrix::effects::
   now_playing_names_scroll_unless_reduced_motion`.
+* **On the player** the title and artist are the library's
+  (`Library::names`, read once the track's place is found): at once when a
+  track opens, about 2 s into a gapless one (`META_AFTER_MS`, its first
+  seconds stay free of card work); until then, and for a file the library
+  does not have, the file name without an artist. Up next, the bookmarks
+  and Resume still show file names.
 * **The album** is not on the Standard view at normal text size any more
   (the owner's choice: the names line is artist and title). It stays in
   Large text's Standard view, the screen reader's description, Go to
