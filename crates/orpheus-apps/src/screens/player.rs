@@ -74,6 +74,12 @@ fn hash(s: &str) -> u32 {
     s.bytes().fold(0x811C_9DC5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193))
 }
 
+/// What is shown of a track, for redraws. The artist too: on the player it
+/// arrives after the title (the file name until the library answers).
+fn track_key(title: &str, artist: &str, path: &str) -> u32 {
+    hash(title) ^ hash(artist).rotate_left(11) ^ hash(path)
+}
+
 /// Up next as a list source (rows from the current track on).
 struct QueueSource<'a, S: ?Sized> {
     svc: &'a S,
@@ -186,7 +192,7 @@ impl NowPlayingScreen {
 
     fn snap<S: Services + ?Sized>(&self, svc: &S) -> Snap {
         let p = svc.player();
-        let track = svc.track().map_or(0, |t| hash(t.title) ^ hash(t.path));
+        let track = svc.track().map_or(0, |t| track_key(t.title, t.artist, t.path));
         let bar =
             i16::try_from(u64::from(p.position_ms) * 116 / u64::from(p.duration_ms.max(1))).unwrap_or(0);
         Snap {
@@ -1271,7 +1277,16 @@ impl<S: Services + ?Sized> Screen<S> for EqualiserScreen {
 
 #[cfg(test)]
 mod tests {
-    use super::seek_step_ms;
+    use super::{seek_step_ms, track_key};
+
+    /// Regression (2026-12-24, with the library's names on the player): the
+    /// artist arrives after the title; when the file is named like its
+    /// title tag nothing else changes, and the names line was not redrawn.
+    #[test]
+    fn regress_now_playing_redraws_for_the_artist() {
+        assert_ne!(track_key("Song", "", ""), track_key("Song", "Artist", ""));
+        assert_ne!(track_key("Same", "Same", ""), track_key("Other", "Other", ""));
+    }
 
     /// Settings › Playback › Seek step (VER-13): the first steps of a held
     /// Prev/Next are the setting's; the ladder goes up from there to 30 s.

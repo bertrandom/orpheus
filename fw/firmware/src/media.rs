@@ -532,7 +532,8 @@ pub struct PlayerSnap {
     pub queue_len: u32,
     /// The queue plays shuffled (developer `status`).
     pub shuffled: bool,
-    /// The current track; while idle, the track a resume continues.
+    /// The current track's file name; while idle, the track a resume
+    /// continues (what the soak identifies tracks by: `status` prints it).
     pub title: Name,
     pub file: FileRef,
     pub size: u64,
@@ -563,6 +564,10 @@ pub struct PlayerSnap {
     pub lib_state: LibraryState,
     pub lib_gen: u32,
     pub lib_now: Option<LibNow>,
+    /// The current track's title and artist from the library
+    /// (`library::names`): 0 none (not found yet, or not in it), else
+    /// changes with them. The text is not here: SRAM0 has no room for it.
+    pub names: u8,
 }
 
 impl PlayerSnap {
@@ -592,6 +597,7 @@ impl PlayerSnap {
         lib_state: LibraryState::Missing,
         lib_gen: 0,
         lib_now: None,
+        names: 0,
     };
 }
 

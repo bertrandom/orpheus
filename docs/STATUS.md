@@ -97,6 +97,39 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
+### 2026-12-24 — UI-NP: artist and title on the player's Now Playing (contributor)
+
+Report from a player's owner: Now Playing (Standard and Big art) shows the
+file name, the simulator "Artist – Title". The firmware's `track()` always
+answered the file name and no artist; the library lookup at each track
+("Go to album / artist") never read the names.
+
+* `Library::names`: title and artist of the row found, only if it is still
+  the same file (serial, place, name hash).
+* Firmware: read with the lookup when a track opens, and as a chore of its
+  own (kind `lib`) about 2 s into a gapless track. `status` still prints
+  the file name (the soak tells tracks apart by it).
+* RAM: in SRAM0 the names cost 320 B: resident 44 B over its budget, stack
+  margin 3,744 B (budget 4,096). They are in the decoder arena's unused last
+  bytes instead (`library::NamesMem`), twice, as the card task can
+  interrupt the UI while it draws. Resident 61,324 B, bss 146,792 B, stack
+  margin 4,256 B: all unchanged.
+* Now Playing redraws when only the artist changes (a file named like its
+  title tag).
+
+Tests: `regress_now_playing_names_from_the_library`,
+`regress_now_playing_redraws_for_the_artist`.
+
+Gate (`gate --no-dev`, Debian container, aarch64): **failed on one step**,
+`test all`: `test codecs` 225 of 226 files, `speex/uwb_vbr_q7.spx` (the same
+file and numbers fail on `162afc97`). The parts of `test all` after it, run
+alone: fuzz smoke, settings matrix pass. All other steps pass; slot
+1,613,824 B. Not run: `dev hil smoke`, cargo-fuzz.
+
+**Open:** not on a player yet: names on both views, a gapless album
+(underruns, `lib` chore time), a file not in the library. Not done: Up
+next, bookmarks and Resume show file names; the album is empty.
+
 ### 2026-12-23 — BT-2: music silent on real sinks: 0x05 subs swapped (contributor, own player)
 
 Report: AirPods Pro 2 and a Bluetooth speaker connect, but music is silent,

@@ -161,6 +161,9 @@ the player, but not yet tried by a person; the open checks are in
 
 ### Fixed
 
+- Now Playing on the player shows the artist and title of a tagged song
+  (from the music library) instead of its file name, as the simulator
+  does; the small player line shows the title.
 - Bluetooth: music no longer goes silent as soon as it starts (the command
   sent to the module at every start silenced it), and headphones that
   reconnect while Bluetooth starts are shown as connected.

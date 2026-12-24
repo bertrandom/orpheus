@@ -623,6 +623,28 @@ impl Library {
         Ok(self.track_of(id, &b))
     }
 
+    /// The title and artist to show for the file `of`, found at row `id`
+    /// ([`Self::find_step`]): `None` when the row is of another file (its
+    /// folder entry was reused since the scan). An untagged file's title is
+    /// its name without the extension, its artist `""`.
+    pub fn names<'b, S: Storage>(
+        &self,
+        store: &mut S,
+        id: u32,
+        of: &TrackRef,
+        title: &'b mut [u8; 128],
+        artist: &'b mut [u8; 128],
+    ) -> Result<Option<(&'b str, &'b str)>, Error<S::Error>> {
+        if id >= self.tracks {
+            return Ok(None);
+        }
+        let t = self.track(store, id)?;
+        if t.r != *of {
+            return Ok(None);
+        }
+        Ok(Some((self.text(store, t.title, title)?, self.text(store, t.artist, artist)?)))
+    }
+
     fn track_ref(&self, b: &[u8]) -> TrackRef {
         TrackRef { serial: self.serial, dir: rd32(b, 0), index: rd32(b, 4), name_hash: rd32(b, 8) }
     }
