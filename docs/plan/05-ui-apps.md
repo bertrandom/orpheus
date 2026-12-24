@@ -410,7 +410,7 @@ properties swapped places, so the names get the whole width; see "As built
 (UI-NP)" below.*
 
 * Views (Up/Down cycle; the choice is remembered): Standard (above) · Big art
-  (full screen, text overlay for 3 s after a key) · Lyrics (synchronised `.lrc`
+  (full screen, text overlay for 5 s after a key) · Lyrics (synchronised `.lrc`
   beside the file or embedded unsynchronised lyrics, current line centred and
   highlighted) · Up next (queue list; OK jumps; Menu removes/moves) · Details
   (codec, bitrate, sample rate, channels, ReplayGain, file path, size,

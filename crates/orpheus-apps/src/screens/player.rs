@@ -34,7 +34,7 @@ const V_UP_NEXT: u8 = 3;
 const V_DETAILS: u8 = 4;
 const V_LEVELS: u8 = 5;
 /// Big art shows its text overlay this long after a key (05 §7.1).
-const OVERLAY_MS: u64 = 3000;
+const OVERLAY_MS: u64 = 5000;
 /// Levels redraw at most this often (≤ 15 fps).
 const LEVELS_MS: u64 = 66;
 const LIST_ROWS: u32 = 6;
@@ -116,6 +116,96 @@ impl Snap {
     }
 }
 
+/// What lies over the cover in the frame buffer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum Over {
+    #[default]
+    Clean,
+    /// Big art's band, drawn once over a clean cover (which it dims).
+    Band,
+    /// Text that no longer holds, or parts of a cover being loaded.
+    Stale,
+}
+
+/// The band to draw.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Band {
+    Keep,
+    /// Its progress line only.
+    Progress,
+    /// Over the clean cover.
+    Dim,
+    /// Over a stale one: opaque (dimming twice shows the old text).
+    Flat,
+}
+
+/// The cover in the frame buffer. It is the only copy, so a cover stays on
+/// the panel until another one is there to replace it: the placeholder is
+/// for tracks without art and for a frame buffer that holds no cover.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+struct Cover {
+    /// The art in the frame buffer; 0: none.
+    held: u32,
+    over: Over,
+    /// The art asked for and not there yet; 0: none.
+    asked: u32,
+    /// Art that could not be shown: not asked for again.
+    failed: u32,
+}
+
+impl Cover {
+    /// `art` must be (re)loaded; `overlay`: the band is shown.
+    fn wants(&self, art: u32, overlay: bool) -> bool {
+        art != 0
+            && art != self.failed
+            && art != self.asked
+            && (self.held != art || self.over == Over::Stale || (self.over == Over::Band && !overlay))
+    }
+
+    /// `show_picture` answered `st` for `art`.
+    fn answer(&mut self, art: u32, st: PicState) {
+        self.asked = art;
+        if st == PicState::Pending {
+            // Written over from here on.
+            self.over = Over::Stale;
+        } else {
+            self.finish(st);
+        }
+    }
+
+    /// The load asked for ended with `st` (`Pending`: dropped, to be asked
+    /// for again); true: the cover is in the frame buffer.
+    fn finish(&mut self, st: PicState) -> bool {
+        let art = core::mem::take(&mut self.asked);
+        match st {
+            PicState::Pending => false,
+            PicState::Shown(_) => {
+                *self = Cover { held: art, ..Cover::default() };
+                true
+            }
+            _ => {
+                *self = Cover { failed: art, ..Cover::default() };
+                false
+            }
+        }
+    }
+
+    /// The band for this draw; `fresh`: its text is new, or it was hidden.
+    fn band(&mut self, overlay: bool, fresh: bool) -> Band {
+        if !overlay {
+            Band::Keep
+        } else if self.over == Over::Clean {
+            self.over = Over::Band;
+            Band::Dim
+        } else if fresh {
+            self.over = Over::Stale;
+            Band::Flat
+        } else {
+            Band::Progress
+        }
+    }
+}
+
 /// Up next as a list source (rows from the current track on).
 struct QueueSource<'a, S: ?Sized> {
     svc: &'a S,
@@ -169,8 +259,8 @@ pub struct NowPlayingScreen {
     seek_repeats: u16,
     levels_at: Instant,
     now: Instant,
-    /// Album art asked for and not there yet; arrived (mark it).
-    art_pending: bool,
+    /// The cover in the frame buffer; one arrived (mark it).
+    cover: Cover,
     art_arrived: bool,
     /// The names line (Standard view): the track it was measured for, when
     /// that track was first shown (the marquee's start) and by how many
@@ -311,8 +401,15 @@ impl NowPlayingScreen {
         self.view == V_UP_NEXT || self.view == V_DETAILS
     }
 
-    /// Album art in `r`, or the placeholder (also while it is on its way:
-    /// it replaces the placeholder in the frame buffer, see `art_arrived`).
+    /// Ask for the art `art` in `r`. The cover there stays on the panel
+    /// until the new one is in the frame buffer.
+    fn ask_art<S: Services + ?Sized>(&mut self, svc: &S, g: &mut Gfx<'_>, size: ArtSize, r: Rect, art: u32) {
+        let st = svc.show_picture(g, r, PicReq::art(size));
+        self.cover.answer(art, st);
+    }
+
+    /// Album art in `r`: the cover there while it holds or its successor is
+    /// on its way, else the placeholder.
     fn draw_art<S: Services + ?Sized>(
         &mut self,
         svc: &S,
@@ -321,10 +418,13 @@ impl NowPlayingScreen {
         r: Rect,
         radius: i16,
     ) {
-        let st =
-            if svc.player().art == 0 { PicState::Nothing } else { svc.show_picture(g, r, PicReq::art(size)) };
-        self.art_pending = st == PicState::Pending;
-        if !matches!(st, PicState::Shown(_)) {
+        let art = svc.player().art;
+        if art == 0 {
+            self.cover = Cover::default();
+        } else if self.cover.wants(art, false) {
+            self.ask_art(svc, g, size, r, art);
+        }
+        if self.cover.held == 0 {
             let surf = g.c(Role::Surface);
             g.fill_round(r, radius, surf);
             let dim = g.c(Role::TextDim);
@@ -414,7 +514,6 @@ impl NowPlayingScreen {
         let (w, _) = g.size();
         let Some(t) = svc.track() else { return };
         let p = svc.player();
-        self.art_pending = false;
         let xl = g.text == TextSize::ExtraLarge;
         let tw = w - 12;
         // Bold unless a word would have to be broken; then regular.
@@ -568,14 +667,57 @@ impl NowPlayingScreen {
         g.clear(Role::Bg);
         self.draw_art(svc, g, ArtSize::Full, Rect::new(0, 0, w, h), 0);
         if overlay {
-            Self::draw_overlay(svc, g);
+            self.cover.band(true, true);
+            Self::draw_overlay(svc, g, false);
         }
     }
 
-    /// Everything of the current view, from a cleared screen.
+    /// Big art with a cover in the frame buffer: only what changed.
+    fn update_big_art<S: Services + ?Sized>(&mut self, svc: &S, g: &mut Gfx<'_>, snap: &Snap) {
+        let fresh = self.drawn.is_none_or(|d| !d.overlay || (d.track, d.names) != (snap.track, snap.names));
+        match self.cover.band(snap.overlay, fresh) {
+            Band::Keep => {}
+            Band::Progress => Self::draw_overlay_progress(svc, g),
+            b @ (Band::Dim | Band::Flat) => Self::draw_overlay(svc, g, b == Band::Flat),
+        }
+        if self.cover.wants(snap.art, snap.overlay) {
+            let r = self.art_rect(g);
+            self.ask_art(svc, g, ArtSize::Full, r, snap.art);
+            if self.cover.held == 0 {
+                // It cannot be shown.
+                self.repaint(svc, g, *snap, false);
+            } else if self.cover.over == Over::Clean && snap.overlay {
+                // It is there at once.
+                self.cover.band(true, true);
+                Self::draw_overlay(svc, g, false);
+            }
+        }
+    }
+
+    /// Clear the screen, but not the cover at `keep`.
+    fn clear_around(g: &mut Gfx<'_>, keep: Rect) {
+        let (w, h) = g.size();
+        let bg = g.c(Role::Bg);
+        let (right, bottom) = (keep.x + keep.w, keep.y + keep.h);
+        for r in [
+            Rect::new(0, 0, w, keep.y),
+            Rect::new(0, keep.y, keep.x, keep.h),
+            Rect::new(right, keep.y, w - right, keep.h),
+            Rect::new(0, bottom, w, h - bottom),
+        ] {
+            g.fill(r, bg);
+        }
+    }
+
+    /// Everything of the current view, from a cleared screen (Standard's
+    /// cover stays while the track has art).
     fn repaint<S: Services + ?Sized>(&mut self, svc: &S, g: &mut Gfx<'_>, snap: Snap, idle: bool) {
-        g.clear(Role::Bg);
-        self.art_pending = false;
+        if self.view == V_STANDARD && !idle && snap.art != 0 && self.cover.held != 0 {
+            Self::clear_around(g, self.art_rect(g));
+        } else {
+            g.clear(Role::Bg);
+            self.cover = Cover { failed: self.cover.failed, ..Cover::default() };
+        }
         if idle {
             self.draw_idle(g);
         } else {
@@ -588,13 +730,17 @@ impl NowPlayingScreen {
         self.drawn = Some(snap);
     }
 
-    /// Big art's title band (over the art).
-    fn draw_overlay<S: Services + ?Sized>(svc: &S, g: &mut Gfx<'_>) {
+    /// Big art's title band over the art; `flat`: opaque ([`Band::Flat`]).
+    fn draw_overlay<S: Services + ?Sized>(svc: &S, g: &mut Gfx<'_>, flat: bool) {
         let (w, h) = g.size();
         let Some(t) = svc.track() else { return };
         let band = Rect::new(0, h - 40, w, 40);
         let bg = g.c(Role::Bg);
-        g.dim(band, bg, 210);
+        if flat {
+            g.fill(band, bg);
+        } else {
+            g.dim(band, bg, 210);
+        }
         Self::draw_overlay_progress(svc, g);
         let text = g.c(Role::Text);
         let dim = g.c(Role::TextDim);
@@ -789,13 +935,12 @@ impl<S: Services + ?Sized> Screen<S> for NowPlayingScreen {
                 return Nav::Stay;
             }
             Event::Data(d) if d.tag == data::PICTURE => {
-                if self.art_pending {
-                    self.art_pending = false;
-                    match cx.svc.picture_state() {
-                        PicState::Shown(_) => self.art_arrived = true,
-                        // Dropped: draw (and ask) again.
-                        PicState::Pending => self.drawn = None,
-                        _ => {}
+                if self.cover.asked != 0 {
+                    self.art_arrived = self.cover.finish(cx.svc.picture_state());
+                    // Dropped, or not to be had: draw (and ask) again. Big
+                    // art asks again without that.
+                    if !self.art_arrived && (self.cover.held == 0 || self.view == V_STANDARD) {
+                        self.drawn = None;
                     }
                 }
                 return Nav::Stay;
@@ -828,7 +973,10 @@ impl<S: Services + ?Sized> Screen<S> for NowPlayingScreen {
                 | ServiceEvent::Usb { .. },
             ) => return Nav::Stay,
             Event::Service(_) => {
-                self.drawn = None;
+                // Big art shows none of it but what its snapshot has.
+                if self.view != V_BIG_ART {
+                    self.drawn = None;
+                }
                 return Nav::Stay;
             }
             _ => {}
@@ -918,18 +1066,23 @@ impl<S: Services + ?Sized> Screen<S> for NowPlayingScreen {
             self.drawn = Some(snap);
             return;
         }
+        let arrived = core::mem::take(&mut self.art_arrived);
+        if dirty == Dirty::All {
+            // The frame buffer holds nothing of this screen.
+            self.cover = Cover::default();
+        } else if self.cover.held != 0 {
+            if arrived {
+                g.mark(self.art_rect(g));
+            }
+            if self.view == V_BIG_ART && !idle && snap.art != 0 {
+                self.update_big_art(svc, g, &snap);
+                self.drawn = Some(snap);
+                return;
+            }
+        }
         let same = self.drawn == Some(snap);
         let large = g.text != TextSize::Normal;
         let minor = !idle && self.drawn.is_some_and(|d| snap.minor(&d, large));
-        let arrived = core::mem::take(&mut self.art_arrived);
-        if dirty == Dirty::Changed && minor && arrived {
-            // The art is in the frame buffer now, over the placeholder (and
-            // over Big art's overlay if that was drawn).
-            g.mark(self.art_rect(g));
-            if self.view == V_BIG_ART && self.drawn.is_some_and(|d| d.overlay) {
-                Self::draw_overlay(svc, g);
-            }
-        }
         if dirty == Dirty::Changed && same {
             return;
         }
@@ -943,7 +1096,7 @@ impl<S: Services + ?Sized> Screen<S> for NowPlayingScreen {
                     self.draw_progress_rows(svc, g);
                 }
             } else if snap.overlay && !was.overlay {
-                Self::draw_overlay(svc, g);
+                Self::draw_overlay(svc, g, false);
             } else if snap.overlay {
                 Self::draw_overlay_progress(svc, g);
             } else if was.overlay {
@@ -1367,6 +1520,51 @@ mod tests {
         let w = was(V_STANDARD, false);
         assert!(!Snap { names, ..w }.minor(&w, true));
         assert!(Snap { second: 2, ..w }.minor(&w, true));
+    }
+
+    /// Regression (2026-12-24, seen on the player): a skip in Big art
+    /// showed the placeholder, the cover under the title band, the
+    /// placeholder again when the band went, and the cover again.
+    #[test]
+    fn regress_big_art_skip_shows_no_placeholder() {
+        let shown =
+            PicState::Shown(crate::services::PicInfo { width: 1, height: 1, format: None, reduced: false });
+        let mut c = Cover::default();
+        assert!(c.wants(1, false));
+        c.answer(1, PicState::Pending);
+        assert!(!c.wants(1, false), "asked for once");
+        assert!(c.finish(shown) && !c.wants(1, false));
+        // A key: the band over the cover; then only its progress line.
+        assert_eq!(c.band(true, true), Band::Dim);
+        assert_eq!(c.band(true, false), Band::Progress);
+        assert!(!c.wants(1, true));
+        // The next track: its names on an opaque band, the old cover held
+        // until the new one is there.
+        assert_eq!(c.band(true, true), Band::Flat);
+        assert!(c.wants(2, true));
+        c.answer(2, PicState::Pending);
+        assert_eq!(c.held, 1);
+        // Another key drops the load: asked for again, still no placeholder.
+        assert!(!c.finish(PicState::Pending));
+        assert!(c.held == 1 && c.wants(2, true));
+        c.answer(2, PicState::Pending);
+        assert!(c.finish(shown));
+        assert_eq!((c.held, c.band(true, false)), (2, Band::Dim));
+        // The band goes: loaded again under it, held throughout.
+        assert_eq!(c.band(false, false), Band::Keep);
+        assert!(c.wants(2, false));
+        c.answer(2, PicState::Pending);
+        assert_eq!(c.held, 2);
+        assert!(c.finish(shown) && !c.wants(2, false));
+        // An album's next track with the same art, its band stale: loaded
+        // once more to have the band over the clean cover.
+        c.band(true, true);
+        c.band(true, true);
+        assert!(c.wants(2, true));
+        // Art that cannot be shown: the placeholder, not asked for forever.
+        c.answer(3, PicState::Pending);
+        assert!(!c.finish(PicState::Nothing));
+        assert!(c.held == 0 && !c.wants(3, false) && c.wants(4, false));
     }
 
     /// Settings › Playback › Seek step (VER-13): the first steps of a held

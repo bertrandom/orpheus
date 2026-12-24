@@ -1223,10 +1223,12 @@ impl Server {
         self.queue_id = orpheus_player::image::queue_id(serial, &self.queue[..self.qlen as usize]);
     }
 
-    /// Set the current track's album art and publish it.
+    /// Set the current track's album art and publish it (the same art again
+    /// keeps its number: the screen has that cover already).
     pub fn set_art(&mut self, art: Option<crate::pictures::ArtRef>) {
+        let same = self.art == art;
         self.art = art;
-        if art.is_some() {
+        if art.is_some() && !same {
             self.art_gen = self.art_gen.wrapping_add(1).max(1);
         }
         let g = if art.is_some() { self.art_gen } else { 0 };
