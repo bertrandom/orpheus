@@ -65,9 +65,8 @@ No. The Bluetooth module in the YM03 can only send audio.
 
 ## Why are some apps missing from Home?
 
-Settings › Display › Home screen chooses which apps Home shows. A player
-set up before Books existed keeps its old choice, so Books stays hidden
-until you switch it on there. The [Sequencer](sequencer.md) is not on the player
+At first Home shows Music, Bluetooth and Settings. Switch the other apps on
+in Settings › Display › Home screen. The [Sequencer](sequencer.md) is not on the player
 yet.
 
 ## Can the player read the screen aloud?

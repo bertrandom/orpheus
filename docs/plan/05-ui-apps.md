@@ -302,7 +302,9 @@ for 1 s after each move).
 Up/Down/Prev/Next move in the grid (wrapping), OK opens. Order and visibility
 are editable in Settings → Display → Home screen (stored as the apps *hidden*,
 key 0x030E since 2026-11-27, so an app added by a later firmware shows until
-the owner hides it; the old key 0x030B, the apps shown, is retired). Apps whose hardware is absent
+the owner hides it; the old key 0x030B, the apps shown, is retired). Default
+since 2026-12-24: Music, Bluetooth and Settings shown, the others hidden
+(`settings::HOME_HIDDEN_DEFAULT`); the simulator starts with every app. Apps whose hardware is absent
 or unsupported in the running build (see 06-connectivity §"Bluetooth") are
 hidden, not greyed.
 

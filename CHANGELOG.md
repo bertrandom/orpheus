@@ -142,6 +142,10 @@ the player, but not yet tried by a person; the open checks are in
 
 ### Changed
 
+- Home shows Music, Bluetooth and Settings at first; the other apps are
+  switched on in Settings › Display › Home screen.
+- The player no longer gives the computer a web address, so Chrome shows no
+  notification when it is connected. The web installer works as before.
 - Settings › System › Performance is gone: Power mode alone decides the
   clock, and Automatic reaches 288 MHz by itself when the work needs it
   (decision D-4 as revised).

@@ -468,6 +468,11 @@ const PLAYBACK: &[Setting] = &[
 /// The Home-screen mask with every app shown (`App::ALL`'s bits).
 pub const HOME_ALL: i16 = (1 << crate::App::COUNT) - 1;
 
+/// The apps hidden from Home until the owner shows them: all but Music,
+/// Bluetooth and Settings.
+pub const HOME_HIDDEN_DEFAULT: i16 = HOME_ALL
+    & !(1 << crate::App::Music as i16 | 1 << crate::App::Bluetooth as i16 | 1 << crate::App::Settings as i16);
+
 const DISPLAY: &[Setting] = &[
     // The stock levels (U-PWM-3); 0x0301 (1–16) is retired.
     r(
@@ -510,9 +515,15 @@ const DISPLAY: &[Setting] = &[
     // UI-8: on by default (the owner's requirement); shown before Home
     // screen as in 05 §7.11.
     t(0x030C, Str::ListRollAround, 1),
-    // No app hidden: every app on Home, also those added after a choice
-    // was saved (BOOK-1/2b).
-    Setting { id: SettingId(0x030E), label: Str::HomeScreen, kind: Kind::HomeApps, default: 0, pack: None },
+    // The apps hidden, so one added after a choice was saved is on Home
+    // (BOOK-1/2b).
+    Setting {
+        id: SettingId(0x030E),
+        label: Str::HomeScreen,
+        kind: Kind::HomeApps,
+        default: HOME_HIDDEN_DEFAULT,
+        pack: None,
+    },
 ];
 
 const POWER: &[Setting] = &[

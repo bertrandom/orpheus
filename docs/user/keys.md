@@ -50,7 +50,7 @@ only while the screen reader is on):
 Home is a grid of app icons. Up, Down, Prev and Next move the highlight;
 OK opens the app. The bottom row names the highlighted app, or shows the
 small player while music plays. Settings › Display › Home screen chooses
-which apps appear.
+which apps appear (at first Music, Bluetooth and Settings).
 
 ## Screen off and lock
 

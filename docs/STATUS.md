@@ -97,6 +97,23 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
+### 2026-12-24 — `my-player`: Home's default apps, no WebUSB landing page (contributor, own player)
+
+Asked for by the player's owner, for this branch.
+
+* **Home**: the default of `0x030E` (apps hidden) is now all but Music,
+  Bluetooth and Settings (`settings::HOME_HIDDEN_DEFAULT`); a stored choice
+  is kept. The simulator (journeys, pictures, web page) still starts with
+  every app, and `ui test-look on` shows every app, as the device suite
+  expects. `set:home=default` in simulator scripts; new golden
+  `books_home_default`; test
+  `home_default_shows_music_bluetooth_settings`.
+* **USB**: `iLandingPage` 0 and `GET_URL` rejected, so Chrome has no address
+  to show at each connection. The WebUSB capability and the MS OS 2.0
+  descriptors stay. Test: `bos_and_msos_as_a_browser_and_windows_read_them`.
+
+**Open:** not on a player yet.
+
 ### 2026-12-24 — UI-ART: a skip shows no placeholder between covers (contributor)
 
 Report from a player's owner: after Next in Big art, in sequence: the

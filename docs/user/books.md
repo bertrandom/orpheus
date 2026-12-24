@@ -53,8 +53,7 @@ Music keeps playing while you read, with these known issues:
 
 ## Books on Home
 
-Books is on Home by default. On a player whose Home screen setting was
-saved before Books existed, Books is missing: switch it on in
+Books is not on Home at first: switch it on in
 [Settings](settings.md) › Display › Home screen.
 
 ## Not yet

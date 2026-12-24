@@ -180,8 +180,12 @@ impl HostServices {
     /// The services over another card (the browser build's).
     #[must_use]
     pub fn with_media(media: Media) -> Self {
+        // Every app on Home (the player's default hides most): the journeys
+        // and pictures start from the whole grid. `set:home=default`.
+        let mut settings = SettingsCache::new();
+        settings.load(id::HOME_HIDDEN.0, &orpheus_apps::settings::encode(0));
         HostServices {
-            settings: SettingsCache::new(),
+            settings,
             battery: BatteryInfo { percent: 72, millivolts: 3912, charge: ChargeState::NotPresent },
             sleep_left: None,
             clock: DateTime { year: 2026, month: 11, day: 24, hour: 12, minute: 41, second: 0, weekday: 1 },
@@ -1191,6 +1195,11 @@ impl Host for HostServices {
             "provision" => self.auth.set_provision(),
             "wrongpin" => self.auth.wrong_pins(v.parse()?),
             "volume" => self.volume = v.parse()?,
+            "home" => {
+                anyhow::ensure!(v == "default", "set:home=default");
+                self.set_setting(id::HOME_HIDDEN, orpheus_apps::settings::HOME_HIDDEN_DEFAULT);
+                self.events.push(Event::Service(ServiceEvent::SettingChanged(id::HOME_HIDDEN.0)));
+            }
             "games" => {
                 self.games_on_home = on;
                 let hidden = self.settings.get(id::HOME_HIDDEN);

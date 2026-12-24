@@ -390,7 +390,10 @@ fn values(id: u16) -> Vec<i16> {
 
 /// Which contexts differ from the default for each value.
 fn differences(id: u16, values: &[i16], contexts: &[Ctx]) -> BTreeMap<i16, BTreeSet<String>> {
-    let d = settings::def(SettingId(id)).unwrap().default;
+    // Home: against every app shown, the simulator's start (the default
+    // hides the apps the journeys open from Home).
+    let sid = SettingId(id);
+    let d = if sid == settings::id::HOME_HIDDEN { 0 } else { settings::def(sid).unwrap().default };
     let set = |v: i16| format!("set:0x{id:04x}={v}");
     let mut out: BTreeMap<i16, BTreeSet<String>> = values.iter().map(|v| (*v, BTreeSet::new())).collect();
     for c in contexts {

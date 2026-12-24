@@ -35,9 +35,8 @@ black and Black on white.
 **List roll-around** (on at first): Down on a list's last row goes to
 the first, Up on the first to the last; a held key stops at the end.
 
-**Home screen** chooses which apps Home shows. A player set up before
-Books existed keeps its old choice, so Books stays hidden until you
-switch it on here.
+**Home screen** chooses which apps Home shows: at first Music, Bluetooth
+and Settings. Settings is always there.
 
 **Key click**: a click for each press (or presses and holds). **Fade on
 pause**: the music fades out in 60 ms.

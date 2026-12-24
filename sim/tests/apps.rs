@@ -180,6 +180,22 @@ fn regress_home_hid_apps_added_after_the_mask_was_saved() {
     assert_ne!(s.screen(), "Books");
 }
 
+/// Home as a new player shows it: Music, Bluetooth and Settings; the others
+/// come back in Settings › Display › Home screen.
+#[test]
+fn home_default_shows_music_bluetooth_settings() {
+    assert_eq!(settings::def(id::HOME_HIDDEN).unwrap().default, settings::HOME_HIDDEN_DEFAULT);
+    let shown: Vec<App> =
+        App::ALL.into_iter().filter(|&a| settings::HOME_HIDDEN_DEFAULT & (1 << a as u8) == 0).collect();
+    assert_eq!(shown, [App::Music, App::Bluetooth, App::Settings]);
+    let mut s = sim("set:home=default ok expect-screen:Music back next ok");
+    assert_eq!(s.screen(), "Bluetooth");
+    run(&mut s, "back next ok expect-screen:Settings back next ok expect-screen:Music back");
+    // Radio (the third in the list) back on: after Music.
+    run(&mut s, "prev ok down*2 ok down*11 ok expect-screen:HomeApps down*2 ok hold:back expect-screen:Home");
+    run(&mut s, "next ok expect-screen:Radio");
+}
+
 #[test]
 fn home_grid_and_hidden_apps() {
     let mut s = sim("set:card=absent ok expect-screen:Notice back");

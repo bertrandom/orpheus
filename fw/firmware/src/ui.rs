@@ -801,6 +801,10 @@ pub fn set_test_look(on: bool) {
 /// Now Playing view, Power mode (Automatic: the clock governor and the
 /// marquees of a test do not follow the owner's mode).
 pub fn test_look(sid: orpheus_apps::settings::SettingId) -> Option<i16> {
+    // Every app on Home, as the simulator starts (the default hides most).
+    if sid == orpheus_apps::settings::id::HOME_HIDDEN {
+        return TEST_LOOK.load(core::sync::atomic::Ordering::Relaxed).then_some(0);
+    }
     // A11Y-2: text size, hold delay and key repeat too (a test's keys and
     // shots assume the defaults), and Brightness (its value shows in
     // Settings › Display and the quick panel), unless this session set

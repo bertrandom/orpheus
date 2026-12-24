@@ -15,7 +15,8 @@ work is [STATUS.md](../STATUS.md).
 
 ## Apps
 
-Every app below is on Home. **Works** means it has been used on the
+Home shows Music, Bluetooth and Settings at first; switch the other apps
+below on in Settings › Display › Home screen. **Works** means it has been used on the
 player; **on the player, being checked** means it runs there and its
 screens are tested automatically, but a person has not yet checked all of
 what it does (the open checks are in [USER-CHECKS.md](../USER-CHECKS.md)).

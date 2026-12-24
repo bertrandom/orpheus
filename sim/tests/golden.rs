@@ -283,6 +283,7 @@ fn books_cases(add: &mut dyn FnMut(String, String)) {
     let open = |row: usize| format!("{lib} down*{row} ok wait:50 expect-screen:Reader");
     let journeys: &[(&str, String)] = &[
         ("home", "set:books=on prev*2".into()),
+        ("home_default", "set:home=default wait:100".into()),
         ("home_row4", "set:books=on prev".into()),
         ("library", lib.into()),
         ("library_searching", "set:books=on set:booksteps=12 goto:Books wait:10".into()),

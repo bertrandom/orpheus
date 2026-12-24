@@ -72,8 +72,8 @@ and the picture appears.
 
 ## Books is not on Home
 
-A player set up before Books existed keeps its old Home choice: switch
-Books on in Settings › Display › Home screen.
+Home shows only Music, Bluetooth and Settings at first: switch Books on in
+Settings › Display › Home screen.
 
 ## A book does not open while music plays
 
