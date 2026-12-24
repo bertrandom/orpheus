@@ -475,6 +475,9 @@ const SEED_US: [u32; KINDS] = [
     // into the sector cache; one sector written back with its FAT copy;
     // the sync and the clean flag)
     15_000,
+    // album art (`crate::pictures::art_piece`): a stretch of the path walk
+    // or the open with the cache's index; 1 KiB of pixels
+    12_000, 5_000,
     // Books (`crate::books::chore`, one step of `orpheus_books::shelf::Desk`
     // at a time, ≤ 16 sectors read and ≤ 12 written; never a folder made
     // while playing): writes (a sector written back, a job's entry, the
@@ -486,8 +489,9 @@ const SEED_US: [u32; KINDS] = [
     // requests: browse, want, text, queue-win, release, image, picture,
     // lib-list, rebuild, drain, sensor, alert, otp, delete, update, games
     // (its first piece, as `job:games`), books (a wake-up while playing),
-    // care (only noted for the idle loop while playing)
-    10_000, 15_000, 15_000, 2_000, 1_000, 1_000, 30_000, 20_000, 1_000, 15_000, 15_000, 1_000, 25_000, 30_000,
+    // care (only noted for the idle loop while playing); a picture only
+    // becomes a job (album art, above)
+    10_000, 15_000, 15_000, 2_000, 1_000, 1_000, 1_000, 20_000, 1_000, 15_000, 15_000, 1_000, 25_000, 30_000,
     30_000, 15_000, 1_000, 1_000,
 ];
 
@@ -1188,9 +1192,12 @@ const ARENA: usize = 64 * 1024;
 /// Arena bytes kept free of the decoder for file I/O while it plays (the
 /// text window, the player state image).
 const SPARE: usize = 2048;
-/// The largest decoder, the spare bytes and the music library's build
-/// state (the arena's last bytes, `crate::library::STATE`) fit.
-const _: () = assert!(60_008 + SPARE + crate::library::STATE <= ARENA);
+/// The arena's last bytes, never lent out: album art on its way
+/// (`crate::pictures::STATE`), then the music library's build state
+/// (`crate::library::STATE`).
+const TAIL: usize = crate::pictures::STATE + crate::library::STATE;
+/// The largest decoder, the spare bytes and the tail fit.
+const _: () = assert!(60_008 + SPARE + TAIL <= ARENA);
 
 /// The pool (02 §1.3): the stream ring, then the decoder arena, one
 /// contiguous region (`repr(C)`: the ring's last byte is followed by the
@@ -1226,7 +1233,7 @@ const _: () = assert!(USB_BUFFER <= RING + EXTENTS_AT);
 /// transfer buffer.
 const EXTENTS_AT: usize = 48 * 1024;
 const EXTENTS_LEN: usize = 8192;
-const _: () = assert!(EXTENTS_AT + EXTENTS_LEN + crate::library::STATE <= ARENA);
+const _: () = assert!(EXTENTS_AT + EXTENTS_LEN + TAIL <= ARENA);
 
 /// The extent area of the arena (the card task's view: inside its arena
 /// slice, before the library state).
@@ -3936,10 +3943,12 @@ async fn start(slot: &mut Option<Volume<'static, Card>>) -> Option<(&'static mut
     // SAFETY: this task is the arena's owner; the USB task borrows it only
     // while this task waits for the card (`usb_buffer`).
     let full: &'static mut [u8] = unsafe { &mut (*(&raw mut POOL)).arena };
-    // Its last bytes hold the music library's build state (never lent out).
-    let (arena, lib_state) = full.split_at_mut(ARENA - crate::library::STATE);
+    // Its last bytes are never lent out (`TAIL`).
+    let (arena, tail) = full.split_at_mut(ARENA - TAIL);
+    let (pic_state, lib_state) = tail.split_at_mut(crate::pictures::STATE);
     crate::library::init(lib_state);
     let srv = SERVER.take();
+    srv.pic = crate::pictures::init(pic_state);
     atj2157_hal::log::line(b"audio: mounted, loading state");
     Apart(load_state(vol, arena, srv)).await;
     // The listings' index folder into the walk cache while nothing plays:

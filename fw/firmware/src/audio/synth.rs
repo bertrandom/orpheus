@@ -156,9 +156,9 @@ struct MidiState {
     pcm: [i16; 2 * BLOCK],
 }
 
-/// The pool a synth source gets: the ring and the arena less the library
-/// state (`region`).
-const POOL_BYTES: usize = super::RING + super::ARENA - crate::library::STATE;
+/// The pool a synth source gets: the ring and the arena less its
+/// tail (`region`).
+const POOL_BYTES: usize = super::RING + super::ARENA - super::TAIL;
 /// A MIDI file's state, the fewest cache blocks and the spare bytes fit
 /// the pool (with 8 bytes of alignment); the bench's engine too.
 const _: () = assert!(
@@ -166,9 +166,9 @@ const _: () = assert!(
         && core::mem::size_of::<Engine>() + 8 <= POOL_BYTES
 );
 /// The sizes (`synth bench` with no argument reports them): the MIDI
-/// state, the pool, the engine, the library state.
+/// state, the pool, the engine, the arena's tail.
 const SIZES: [usize; 4] =
-    [core::mem::size_of::<MidiState>(), POOL_BYTES, core::mem::size_of::<Engine>(), crate::library::STATE];
+    [core::mem::size_of::<MidiState>(), POOL_BYTES, core::mem::size_of::<Engine>(), super::TAIL];
 
 /// The `status` words of the synth source.
 pub(super) fn status(w: &mut super::Writer<'_>) {
