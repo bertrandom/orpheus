@@ -74,6 +74,21 @@ pub const STARVE_US: u32 = 2_000_000;
 /// at (the stream may never be roomy when it is decided).
 pub const NEARLY_ROOMY: i32 = 7;
 
+/// A picture request that made no progress for this long (ms) is taken
+/// back by the UI (the card task is busy elsewhere, e.g. the card is with
+/// USB). Longer than any wait [`decide`] imposes (twice [`STARVE_US`]):
+/// taken back and sent again earlier, the wait began anew each time.
+pub const LOST_MS: u32 = 2 * (STARVE_US / 1000) + 1_000;
+
+/// Whether a request last heard of at `since` is lost at `now` (ms,
+/// wrapping; [`LOST_MS`]).
+#[must_use]
+pub fn lost(now: u32, since: u32) -> bool {
+    // `since` may be just ahead (written by the task that preempts).
+    let d = now.wrapping_sub(since);
+    d > LOST_MS && d <= u32::MAX / 2
+}
+
 /// The margin kept for the decoder call after a chore: [`MARGIN_US`], or
 /// the longest recent call (`dec_us`) and a quarter more if that is longer
 /// (code pages evicted by the UI make calls slower).
@@ -967,6 +982,26 @@ mod tests {
         assert_eq!(decide(&ask(HALF, 34_000, 10 * STARVE_US)), Verdict::Wait);
         // A roomy moment still serves it after the first wait.
         assert!(matches!(decide(&ask(ROOMY, 34_000, STARVE_US)), Verdict::Starved { .. }));
+    }
+
+    /// Regression (2026-12-24, on the player): Big art's cover needed 81 ms
+    /// at 2,427 frames (44.1 kHz), so it waited for [`STARVE_US`] or twice
+    /// that; the UI took the request back after 3 s and sent it again, and
+    /// the wait began anew: 11 times, the cover came after 26 s. A request
+    /// is not taken back before `decide` has let it run; and a piece of a
+    /// cover (its open is the longest) does not starve at all.
+    #[test]
+    fn regress_a_waiting_cover_was_taken_back_before_its_turn() {
+        for (head, rate) in [(2_427, 44_100), (2_283, 48_000)] {
+            let a = |need_us, waited_us| Ask { rate, ..ask(head, need_us, waited_us) };
+            let runs =
+                |need_us| (0..).step_by(10).find(|&ms| decide(&a(need_us, ms * 1000)) != Verdict::Wait);
+            let whole = runs(81_000).unwrap();
+            assert!(whole <= 4_000 && !lost(whole, 0), "{whole} ms");
+            assert!(matches!(decide(&a(20_000, WAIT_US)), Verdict::Run { .. }));
+        }
+        assert!(lost(LOST_MS + 1, 0));
+        assert!(!lost(5, 10) && !lost(3, u32::MAX - 3));
     }
 
     /// Regression (AU-PERF, 2026-11-25): a request kind with a variant that

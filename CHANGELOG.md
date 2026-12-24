@@ -161,6 +161,9 @@ the player, but not yet tried by a person; the open checks are in
 
 ### Fixed
 
+- Now Playing's cover appears soon after a track starts while music plays (it
+  could take half a minute in Big art), and loading it no longer
+  interrupts the music.
 - Now Playing on the player shows the artist and title of a tagged song
   (from the music library) instead of its file name, as the simulator
   does; the small player line shows the title.

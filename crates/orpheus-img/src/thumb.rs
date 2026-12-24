@@ -122,6 +122,30 @@ pub trait CacheFile {
     fn write_at(&mut self, off: u32, data: &[u8]) -> Result<(), Self::Error>;
 }
 
+/// A thumbnail found and being read in parts ([`CacheKind::begin`],
+/// [`CacheKind::read_part`]): kept between the parts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reading {
+    slot: u16,
+    /// Pixels read so far.
+    px: u16,
+    crc: u32,
+    /// The stored CRC of all of them.
+    want: u32,
+    meta: ThumbMeta,
+}
+
+/// What [`CacheKind::read_part`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// Pixels are left.
+    More,
+    /// All read and right.
+    Done(ThumbMeta),
+    /// Torn or damaged: a miss (the box holds some of its bytes).
+    Bad,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CacheError<E> {
     Io(E),
@@ -277,38 +301,80 @@ impl CacheKind {
         out: &mut [u16],
         stride: usize,
     ) -> Result<Option<ThumbMeta>, CacheError<F::Error>> {
+        self.fits(out, stride)?;
+        let Some(mut r) = self.begin(f, key)? else { return Ok(None) };
+        loop {
+            match self.read_part(f, &mut r, out, stride)? {
+                Part::More => {}
+                Part::Done(m) => return Ok(Some(m)),
+                Part::Bad => return Ok(None),
+            }
+        }
+    }
+
+    /// `out` holds the box.
+    fn fits<E>(&self, out: &[u16], stride: usize) -> Result<(), CacheError<E>> {
         let (w, h) = (usize::from(self.w), usize::from(self.h));
         if stride < w || h == 0 || out.len() < (h - 1) * stride + w {
             return Err(CacheError::Size);
         }
+        Ok(())
+    }
+
+    /// Find `key` to read its pixels in parts ([`CacheKind::read_part`]):
+    /// only the header and the index are read.
+    pub fn begin<F: CacheFile>(
+        &self,
+        f: &mut F,
+        key: &ThumbKey,
+    ) -> Result<Option<Reading>, CacheError<F::Error>> {
         if self.read_header(f)?.is_none() {
             return Ok(None);
         }
         let (hit, _) = self.find(f, &key.to_bytes())?;
-        let Some((slot, e)) = hit else { return Ok(None) };
-        let mut crc = 0;
+        Ok(hit.map(|(slot, e)| Reading {
+            slot,
+            px: 0,
+            crc: 0,
+            want: u32::from_le_bytes([e[44], e[45], e[46], e[47]]),
+            meta: meta_of(&e),
+        }))
+    }
+
+    /// One read of at most 256 bytes of the pixels, into the box as
+    /// [`CacheKind::lookup_into`]. An entry replaced between the parts
+    /// fails its CRC ([`Part::Bad`]).
+    pub fn read_part<F: CacheFile>(
+        &self,
+        f: &mut F,
+        r: &mut Reading,
+        out: &mut [u16],
+        stride: usize,
+    ) -> Result<Part, CacheError<F::Error>> {
+        self.fits(out, stride)?;
+        let w = usize::from(self.w);
+        let total = w * usize::from(self.h);
         let mut buf = [0u8; 256];
-        let mut off = self.slot_off(slot);
-        let total = w * h;
-        let mut px = 0usize;
-        while px < total {
-            let k = (total - px).min(buf.len() / 2);
-            let n = f.read_at(off, &mut buf[..2 * k]).map_err(CacheError::Io)?;
-            if n < 2 * k {
-                return Ok(None);
-            }
-            crc = crc32(crc, &buf[..2 * k]);
-            for i in 0..k {
-                let p = px + i;
-                out[p / w * stride + p % w] = u16::from_le_bytes([buf[2 * i], buf[2 * i + 1]]);
-            }
-            px += k;
-            off += 2 * k as u32;
+        let px = usize::from(r.px);
+        let k = total.saturating_sub(px).min(buf.len() / 2);
+        let off = self.slot_off(r.slot) + 2 * u32::from(r.px);
+        let n = f.read_at(off, &mut buf[..2 * k]).map_err(CacheError::Io)?;
+        if n < 2 * k {
+            return Ok(Part::Bad);
         }
-        if crc != u32::from_le_bytes([e[44], e[45], e[46], e[47]]) {
-            return Ok(None);
+        r.crc = crc32(r.crc, &buf[..2 * k]);
+        for i in 0..k {
+            let p = px + i;
+            out[p / w * stride + p % w] = u16::from_le_bytes([buf[2 * i], buf[2 * i + 1]]);
         }
-        Ok(Some(meta_of(&e)))
+        r.px += k as u16;
+        Ok(if usize::from(r.px) < total {
+            Part::More
+        } else if r.crc == r.want {
+            Part::Done(r.meta)
+        } else {
+            Part::Bad
+        })
     }
 
     /// Whether `key` is in a bucket file and what was stored with it,
@@ -513,6 +579,45 @@ mod tests {
         assert_eq!(kind.lookup_into(&mut f, &key(3), &mut fb[..100], 128), Err(CacheError::Size));
         assert_eq!(ART.w, 52);
         assert_eq!(&ART_BIG.file_name(31), b"B01F.YTC");
+    }
+
+    /// Regression (2026-12-24, on the player): a big cover was read in one
+    /// piece, about 80 ms, more than the DAC ring holds, so it came late
+    /// and with an underrun. It can be read in short parts, with the box
+    /// given up between them; one replaced meanwhile is a miss.
+    #[test]
+    fn regress_a_cover_is_read_in_short_parts() {
+        let kind = CacheKind { slots: 2, ..ART_BIG };
+        let px = |s: u32| -> Vec<u16> {
+            (0..128 * 128u32).map(|i| (i.wrapping_mul(2_654_435_761) ^ s) as u16).collect()
+        };
+        let meta = ThumbMeta { orig_w: 640, orig_h: 640, approximate: false };
+        let mut f = MemFile::default();
+        kind.store(&mut f, &key(1), &meta, &px(1)).unwrap();
+        assert_eq!(kind.begin(&mut f, &key(2)), Ok(None));
+        let mut fb = std::vec![0u16; 128 * 128];
+        let mut r = kind.begin(&mut f, &key(1)).unwrap().unwrap();
+        let mut parts = 1;
+        while kind.read_part(&mut f, &mut r, &mut fb, 128) == Ok(Part::More) {
+            parts += 1;
+            // No more than 128 new pixels a part.
+            assert!(fb[(parts - 1) * 128..].iter().all(|&p| p == 0));
+        }
+        assert_eq!((parts, r.crc == r.want), (128, true));
+        assert_eq!(fb, px(1));
+        // Replaced half-way.
+        let mut r = kind.begin(&mut f, &key(1)).unwrap().unwrap();
+        for _ in 0..64 {
+            assert_eq!(kind.read_part(&mut f, &mut r, &mut fb, 128), Ok(Part::More));
+        }
+        kind.store(&mut f, &key(1), &meta, &px(9)).unwrap();
+        let end = loop {
+            match kind.read_part(&mut f, &mut r, &mut fb, 128).unwrap() {
+                Part::More => {}
+                p => break p,
+            }
+        };
+        assert_eq!(end, Part::Bad);
     }
 
     #[test]
