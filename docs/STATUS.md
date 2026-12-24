@@ -97,6 +97,26 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
+### 2026-12-24 — `my-player`: no Books, no screen reader (contributor, own player)
+
+The owner's choice, for memory: the firmware's default features are empty
+(were `speech`, `books`); the code stays and `cargo xtask build --features
+speech,books` builds both. The simulator, the web page and the user guide
+keep them.
+
+| | with both | without |
+| --- | --- | --- |
+| `.bss` | 146,792 B | 123,776 B (−23,016) |
+| resident | 61,332 B | 59,256 B (−2,076) |
+| rodata pages | 63 of 64 | 32 of 64 |
+| slot | 1,622,016 B | 1,368,064 B |
+
+The RAM goes to the stack's room; no buffer was enlarged. Budgets unchanged.
+`stack.toml`: `GlyphCache::get` is its own function only with Books (now
+`optional`). The setting-id test skips the screen reader's ids without it.
+
+**Open:** not on a player yet.
+
 ### 2026-12-24 — USB-4: the player never noticed a computer (contributor, own player)
 
 Question from a player's owner: can the card mount as a volume, as with the

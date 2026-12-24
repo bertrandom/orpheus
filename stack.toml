@@ -285,10 +285,18 @@ why = "a row's value closure: StrBuf pushes (280 B measured, PG-3)"
 # `dyn GlyphSource`: the firmware never attaches a fallback font (no
 # implementation is linked), so the calls cannot happen.
 [[indirect]]
-callers = ["<orpheus_ui::gfx::Gfx>::resolve", "<orpheus_ui::font::GlyphCache>::get"]
+callers = ["<orpheus_ui::gfx::Gfx>::resolve"]
 bound = 0
 why = "no GlyphSource implementation in the firmware"
 absent = ["<* as orpheus_ui::font::GlyphSource>::*"]
+
+# Its own function only with Books linked (feature `books`).
+[[indirect]]
+callers = ["<orpheus_ui::font::GlyphCache>::get"]
+bound = 0
+why = "no GlyphSource implementation in the firmware"
+absent = ["<* as orpheus_ui::font::GlyphSource>::*"]
+optional = true
 
 # The MIDI sequencer's `emit: &mut dyn FnMut(Action)` (one copy of the
 # channel-message code instead of one per caller, SYN-3): the render's

@@ -142,6 +142,9 @@ the player, but not yet tried by a person; the open checks are in
 
 ### Changed
 
+- This branch's firmware has no Books app and no screen reader; the memory
+  they held is free. Book files stay on the card. The simulator still has
+  both.
 - Home shows Music, Bluetooth and Settings at first; the other apps are
   switched on in Settings › Display › Home screen.
 - The player no longer gives the computer a web address, so Chrome shows no

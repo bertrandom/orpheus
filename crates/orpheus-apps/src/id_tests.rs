@@ -63,6 +63,10 @@ fn regress_service_kinds_screen_ids_setting_ids_unique() {
     let ids = consts(include_str!("settings.rs"), "pub mod id {", "SettingId");
     assert_unique("settings::id", &ids, 40);
     for (name, v) in &ids {
+        // The screen reader's, defined only with it.
+        if !cfg!(feature = "screen-reader") && matches!(v, 0x1004..=0x100D | 0x0D61) {
+            continue;
+        }
         let id = crate::settings::SettingId(u16::try_from(*v).unwrap());
         assert!(crate::settings::def(id).is_some(), "settings::id::{name} ({v:#06x}) has no definition");
     }
