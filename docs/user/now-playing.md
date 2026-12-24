@@ -32,7 +32,7 @@ Up and Down cycle through the views; the player remembers your choice.
 | View | Shows |
 |---|---|
 | Standard | Cover, format, artist and title, progress |
-| Big art | The cover over the whole screen; the text appears for 3 s after a key |
+| Big art | The cover over the whole screen; the text appears for 5 s after a key |
 | Up next | The queue. OK jumps to a track; Menu removes or moves it |
 | Details | Codec, bit rate, sample rate, channels, file |
 | Lyrics | The words in time, from an `.lrc` file beside the song or a `.kar` file: in the simulator and the browser; **in progress** on the player (empty there) |

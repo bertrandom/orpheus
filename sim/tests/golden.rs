@@ -135,7 +135,7 @@ fn media_cases(add: &mut dyn FnMut(String, String)) {
         // rate's (the big folder: 5,000 files).
         ("np_big_queue", "next ok down*2 ok ok wait:600 ok wait:100 goto:NowPlaying wait:100"),
         ("np_bigart", "set:0x0d03=1 set:queue={album} goto:NowPlaying wait:100"),
-        ("np_bigart_clean", "set:0x0d03=1 set:queue={album} goto:NowPlaying wait:3200"),
+        ("np_bigart_clean", "set:0x0d03=1 set:queue={album} goto:NowPlaying wait:5200"),
         (
             "np_lyrics",
             "set:0x0d03=2 set:queue={album} set:track={lyr} set:pos=25000 goto:NowPlaying wait:100",

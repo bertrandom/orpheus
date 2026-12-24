@@ -97,6 +97,34 @@ of every session. Newest entries first in §3.
 
 ## 3. Session log
 
+### 2026-12-24 — UI-ART: a skip shows no placeholder between covers (contributor)
+
+Report from a player's owner: after Next in Big art, in sequence: the
+placeholder with the title band, the cover with the band, the placeholder,
+the cover.
+
+* **Second placeholder**: the band dims the only copy of the cover, so when
+  it went, Big art was drawn from the start and the cover loaded again.
+* **First**: `track_art` published "no art" before it looked the next
+  track's up.
+* Now a cover stays on the panel until another is in the frame buffer
+  (`player.rs`, `Cover`): the load runs behind it. New text on a band
+  already drawn, or while a cover loads, goes on an opaque band (dimmed
+  twice, the old text would show). Standard keeps its cover the same way.
+* `track_art` keeps the last track's art published while it looks (so for
+  that moment the new names can stand with the old cover) and publishes
+  "no art" when a cover has to be made, which takes seconds. The same art
+  again keeps its number and is not loaded again.
+* Art that cannot be shown is asked for once, not at every redraw.
+* The title band stays 5 s after a key (3 before; owner's request).
+
+The whole cover is read again when the band goes, not only the part under
+it.
+
+Test: `regress_big_art_skip_shows_no_placeholder`.
+
+**Open:** not on a player yet.
+
 ### 2026-12-24 — UI-ART: Big art's cover came late while playing, with underruns (contributor)
 
 On a player (MP3, 44.1 kHz): the placeholder stood for about 26 s after

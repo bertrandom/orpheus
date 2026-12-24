@@ -161,6 +161,9 @@ the player, but not yet tried by a person; the open checks are in
 
 ### Fixed
 
+- Skipping in Big art no longer flashes the note symbol: the cover on the
+  screen stays until the next one is ready, also when the title goes. The
+  title now stays for 5 s after a key.
 - Now Playing's cover appears soon after a track starts while music plays (it
   could take half a minute in Big art), and loading it no longer
   interrupts the music.
