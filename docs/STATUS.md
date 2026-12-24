@@ -192,8 +192,14 @@ two as before this package). Big art without its overlay now stays while
 `PlayerState::art` does, and `data::QUEUE`/`LYRICS` redraw only the views
 that show them (`regress_now_playing_names_keep_the_art`).
 
-**Open:** that last fix on a player (one gapless join: no load); a file not
-in the library; other formats' gapless joins (FLAC). Not done: Up next,
+With that on the player (healthy start), the same join again, `ui top`
+`screen=1` just before it and about 1 s after it: **no** load (11 and 11),
+the cover on the screen throughout, 0 underruns. The screen went off by its
+timeout within the next 14 s. (A dark screen draws nothing: a join test
+must check `screen=1`. The three joins without underruns above did not, and
+the player was locked at their end.)
+
+**Open:** a file not in the library; other formats' gapless joins (FLAC). Not done: Up next,
 bookmarks and Resume show file names; the album is empty.
 
 ### 2026-12-23 — BT-2: music silent on real sinks: 0x05 subs swapped (contributor, own player)
